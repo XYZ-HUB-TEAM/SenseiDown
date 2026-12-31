@@ -17,6 +17,8 @@ public class AppSettings {
     private static final String KEY_SKIP_SPLASH = "skip_splash";
     private static final String KEY_MP3_BITRATE = "mp3_bitrate";      // 128 | 192 | 320
     private static final String KEY_SNOW_BG = "snow_bg";
+    private static final String KEY_LAST_UPDATE_CHECK = "last_update_check_ms";
+    private static final String KEY_DISMISSED_UPDATE_VER = "dismissed_update_ver";
 
     private static SharedPreferences prefs(Context ctx) {
         return ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -76,6 +78,27 @@ public class AppSettings {
 
     public static void setMp3Bitrate(Context ctx, int bitrate) {
         prefs(ctx).edit().putInt(KEY_MP3_BITRATE, bitrate).apply();
+    }
+
+    public static boolean shouldAutoCheckUpdate(Context ctx) {
+        long last = prefs(ctx).getLong(KEY_LAST_UPDATE_CHECK, 0L);
+        return (System.currentTimeMillis() - last) >= 6L * 60L * 60L * 1000L;
+    }
+
+    public static long getLastUpdateCheckMs(Context ctx) {
+        return prefs(ctx).getLong(KEY_LAST_UPDATE_CHECK, 0L);
+    }
+
+    public static void markUpdateChecked(Context ctx) {
+        prefs(ctx).edit().putLong(KEY_LAST_UPDATE_CHECK, System.currentTimeMillis()).apply();
+    }
+
+    public static String getDismissedUpdateVersion(Context ctx) {
+        return prefs(ctx).getString(KEY_DISMISSED_UPDATE_VER, "");
+    }
+
+    public static void setDismissedUpdateVersion(Context ctx, String ver) {
+        prefs(ctx).edit().putString(KEY_DISMISSED_UPDATE_VER, ver == null ? "" : ver).apply();
     }
 
     public static boolean isOnWifiOrEthernet(Context ctx) {

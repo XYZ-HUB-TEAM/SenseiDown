@@ -571,9 +571,10 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/tvAboutVersion"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Sensei Down v9.5"
+                        android:text="Sensei Down v9.6.1"
                         android:textColor="@color/text_primary"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -582,11 +583,160 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Precision engine · Multi-queue · Offline FFmpeg"
+                        android:text="Precision engine · Multi-queue · Vulkan AI"
                         android:textColor="@color/text_muted"
                         android:textSize="11.5sp" />
                 </LinearLayout>
             </LinearLayout>
+
+            <!-- Premium Obsidian Software Update Card -->
+            <FrameLayout
+                android:id="@+id/updateCardFrame"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp">
+
+                <LinearLayout
+                    android:id="@+id/rowCheckAppUpdate"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_update_card"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="15dp"
+                    android:paddingTop="15dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="15dp">
+
+                    <FrameLayout
+                        android:id="@+id/updateIconTile"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_update_icon_tile">
+
+                        <View
+                            android:id="@+id/updateIconGlow"
+                            android:layout_width="36dp"
+                            android:layout_height="36dp"
+                            android:layout_gravity="center"
+                            android:alpha="0"
+                            android:background="@drawable/bg_status_dot"
+                            android:backgroundTint="#38FFFFFF" />
+
+                        <ImageView
+                            android:id="@+id/ivAppUpdateIcon"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="Software Update"
+                            android:src="@drawable/ic_refresh"
+                            android:tint="@color/accent_white" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="13dp"
+                        android:layout_marginEnd="10dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:letterSpacing="-0.01"
+                                android:text="Software Update"
+                                android:textColor="@color/text_primary"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <View
+                                android:id="@+id/updateStatusDot"
+                                android:layout_width="6.5dp"
+                                android:layout_height="6.5dp"
+                                android:layout_marginStart="7dp"
+                                android:background="@drawable/bg_status_dot"
+                                android:backgroundTint="#71717A" />
+
+                            <TextView
+                                android:id="@+id/tvAppUpdateBadge"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="6dp"
+                                android:background="@drawable/bg_badge"
+                                android:fontFamily="monospace"
+                                android:paddingStart="6dp"
+                                android:paddingTop="1.5dp"
+                                android:paddingEnd="6dp"
+                                android:paddingBottom="1.5dp"
+                                android:text="v9.6.1"
+                                android:textColor="@color/accent_silver"
+                                android:textSize="9.5sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvAppUpdateSub"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="Tap to check GitHub for new builds"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11.5sp" />
+
+                        <TextView
+                            android:id="@+id/tvAppUpdateMeta"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:ellipsize="end"
+                            android:fontFamily="monospace"
+                            android:maxLines="1"
+                            android:text="GitHub · XYZ-HUB-TEAM"
+                            android:textColor="@color/text_muted"
+                            android:textSize="9.5sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/btnCheckUpdatePill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:background="@drawable/bg_btn_secondary"
+                        android:clickable="false"
+                        android:focusable="false"
+                        android:gravity="center"
+                        android:minWidth="68dp"
+                        android:paddingStart="13dp"
+                        android:paddingEnd="13dp"
+                        android:text="Check"
+                        android:textColor="@color/text_primary"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Signature hairline scan sheen across bottom edge while checking -->
+                <View
+                    android:id="@+id/updateScanBeam"
+                    android:layout_width="110dp"
+                    android:layout_height="1.5dp"
+                    android:layout_gravity="bottom|start"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:background="@drawable/bg_scan_beam"
+                    android:clickable="false"
+                    android:focusable="false"
+                    android:visibility="gone" />
+            </FrameLayout>
 
             <!-- Legal Section -->
             <TextView

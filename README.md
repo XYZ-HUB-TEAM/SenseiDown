@@ -8,6 +8,7 @@
 
 ### Fast Media Downloader & Library
 - Paste links from supported sites (YouTube, Instagram, and more) with **real format detection** (no fake qualities), 2K/4K support, audio-only extraction, and thumbnail previews.
+- **Clip-Before-Download (Time Trim):** toggle `Trim Clip` in the preview card to download exact `MM:SS → MM:SS` sections via `yt-dlp --download-sections`.
 - **Multi-queue engine** with **real Pause & Resume** (parallel byte-range chunks + `yt-dlp --continue`), live speed/ETA notifications, and interactive notification Pause/Cancel actions.
 - **Clean OLED Library** with search, sort, filters, smooth delete collapse animations, and a built-in **In-App Player** with gestures & Picture-in-Picture (PiP).
 
@@ -26,10 +27,24 @@
   - **`Fast 2×`:** instant FFmpeg Lanczos 2×.
   - **`AI Normal`:** built-in **Real-ESRGAN `general-x4v3`** (`Fast`) + optional download-once **`4x-UltraSharp` FP16** (`Pro US`, `31.9 MB`, SHA-256 verified) with **Realism Blend** (`88% AI + 12%` optical original).
   - **`AI Anime`:** built-in **`RealESRGAN_x4plus_anime_6B`** (`Pro 6B`, 268-layer RRDB) and **`realesr-animevideov3`** (`Fast`).
-  - Benchmark-tuned Vulkan tiling, smart resolution caps, live per-tile ETA, and `JPG` (`yuvj444p` at ≥95%), lossless `PNG`, and `WEBP` (`-preset photo -method 6`) export.
+  - Benchmark-tuned Vulkan tiling, **persistent Vulkan shader pipeline cache (`sr_cache/`)** (up to **2.6× faster** warm runs), smart resolution caps, live per-tile ETA, and `JPG` (`yuvj444p` at ≥95%), lossless `PNG`, and `WEBP` (`-preset photo -method 6`) export.
 
-### UI & Privacy
+### AI Upscaler & Enhance — Before / After
+Real on-device **4×** upscale (`341×341` → `1364×1364`, zero cloud servers):
+
+| Original (`341×341` · 46 KB) | AI Upscaled 4× (`1364×1364` · 560 KB) |
+| :---: | :---: |
+| ![Original](docs/upscale-original.jpg) | ![AI Upscaled](docs/upscale-enhanced.jpg) |
+
+#### Side-by-Side Comparison
+![Original vs AI Upscaled](docs/upscale-compare.jpg)
+
+#### Zoomed Detail — Face, Hair Lineart & Fence
+![Zoomed Original vs AI Upscaled](docs/upscale-zoom.jpg)
+
+### UI, Updates & Privacy
 - Pure `#000000` OLED monochrome design with continuous floating animated logo, GPU horizontal motion-blur tab transitions (`Downloader ↔ Studio`, `Video ↔ Image`), and process-wide shared snow particles.
+- **Built-in GitHub Update Checker:** automatic Obsidian changelog popup on app open (`Later` or live in-dialog `Download` with progress bar, speed, and SHA-256 verification) + animated **Software Update** card in Settings.
 - Optional hidden **Private Vault** with salted SHA-256 PIN, `FLAG_SECURE`, isolated app storage, biometric unlock (`BiometricPrompt`), and 3D armored portal open/lockdown transitions.
 
 ---
@@ -37,7 +52,7 @@
 ## Latest Release
 Download the signed ARM64 APK from the **[Releases](https://github.com/XYZ-HUB-TEAM/SenseiDown/releases/latest)** page.
 
-- **Version:** `9.5.1` (`versionCode 47`)
+- **Version:** `9.6.1` (`versionCode 49`)
 - **Min Android:** `7.0` (API 24) · **Target:** Android `14` (API 34) · **ABI:** `arm64-v8a` (16KB page-aligned for Android 15/16)
 
 ---

@@ -1,5 +1,7 @@
 package com.videofetch.app;
 
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.res.ColorStateList;
@@ -8,18 +10,22 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
-import android.view.animation.DecelerateInterpolator;
+import android.view.animation.LinearInterpolator;
 import android.view.animation.PathInterpolator;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.File;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class SettingsActivity extends Activity {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -33,6 +39,14 @@ public class SettingsActivity extends Activity {
     private TextView chip128, chip192, chip320;
     private Switch swWifiOnly, swAutoPaste, swShowSplash, swSnowBg;
     private TextView tvLibraryStorage, tvCacheStorage;
+    private View updateCardFrame, updateScanBeam, updateStatusDot, updateIconGlow;
+    private ImageView ivAppUpdateIcon;
+    private TextView tvAboutVersion, tvAppUpdateSub, tvAppUpdateBadge, tvAppUpdateMeta, btnCheckUpdatePill;
+    private ObjectAnimator updateSpinAnim, updateBeamAnim, updatePulseAnim;
+    private AppUpdater.ReleaseInfo cachedAvailableRelease = null;
+    private boolean checkingUpdate = false;
+    private AtomicBoolean activeUpdateCancel = null;
+    private File pendingInstallApk = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -54,6 +68,12 @@ public class SettingsActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updateSnowState(AppSettings.isSnowEnabled(this));
+        if (pendingInstallApk != null && pendingInstallApk.exists()
+                && (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getPackageManager().canRequestPackageInstalls())) {
+            File apk = pendingInstallApk;
+            pendingInstallApk = null;
+            AppUpdater.launchInstallOrRequestPermission(this, apk);
+        }
     }
 
     @Override
@@ -106,6 +126,8 @@ public class SettingsActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        stopUpdateCardAnimations();
+        if (activeUpdateCancel != null) activeUpdateCancel.set(true);
         ioPool.shutdownNow();
         super.onDestroy();
     }
@@ -152,6 +174,24 @@ public class SettingsActivity extends Activity {
         swSnowBg = findViewById(R.id.swSnowBg);
         tvLibraryStorage = findViewById(R.id.tvLibraryStorage);
         tvCacheStorage = findViewById(R.id.tvCacheStorage);
+        tvAboutVersion = findViewById(R.id.tvAboutVersion);
+        updateCardFrame = findViewById(R.id.updateCardFrame);
+        updateScanBeam = findViewById(R.id.updateScanBeam);
+        updateStatusDot = findViewById(R.id.updateStatusDot);
+        updateIconGlow = findViewById(R.id.updateIconGlow);
+        ivAppUpdateIcon = findViewById(R.id.ivAppUpdateIcon);
+        tvAppUpdateSub = findViewById(R.id.tvAppUpdateSub);
+        tvAppUpdateBadge = findViewById(R.id.tvAppUpdateBadge);
+        tvAppUpdateMeta = findViewById(R.id.tvAppUpdateMeta);
+        btnCheckUpdatePill = findViewById(R.id.btnCheckUpdatePill);
+        String curVer = AppUpdater.getCurrentVersion(this);
+        if (tvAboutVersion != null) {
+            tvAboutVersion.setText("Sensei Down v" + curVer);
+        }
+        if (tvAppUpdateBadge != null) {
+            tvAppUpdateBadge.setText("v" + curVer);
+        }
+        refreshUpdateMetaLabel();
 
         styleMonochromeSwitch(swWifiOnly);
         styleMonochromeSwitch(swAutoPaste);
@@ -241,6 +281,26 @@ public class SettingsActivity extends Activity {
                         + "The app is provided \"as is\" without warranties of any kind. Always keep backups of important files."
         ));
 
+        View rowUpdate = findViewById(R.id.rowCheckAppUpdate);
+        if (rowUpdate != null) {
+            rowUpdate.setOnTouchListener((v, ev) -> {
+                if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    v.animate().scaleX(0.98f).scaleY(0.98f).setDuration(90).start();
+                } else if (ev.getActionMasked() == MotionEvent.ACTION_UP || ev.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(180)
+                            .setInterpolator(new PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f)).start();
+                }
+                return false;
+            });
+            rowUpdate.setOnClickListener(v -> {
+                if (cachedAvailableRelease != null && !checkingUpdate) {
+                    openUpdateDialog(cachedAvailableRelease, AppUpdater.getCurrentVersion(this));
+                } else {
+                    checkForAppUpdate();
+                }
+            });
+        }
+
         findViewById(R.id.rowPrivacyPolicy).setOnClickListener(v -> showLegalDialog(
                 "Privacy Policy",
                 "Last updated: December 2026\n\n"
@@ -260,6 +320,218 @@ public class SettingsActivity extends Activity {
                         + "Notifications: show download progress and completion alerts.\n"
                         + "Wake Lock / Foreground Service: keep active downloads running reliably."
         ));
+    }
+
+    private void refreshUpdateMetaLabel() {
+        if (tvAppUpdateMeta == null) return;
+        long last = AppSettings.getLastUpdateCheckMs(this);
+        if (last <= 0L) {
+            tvAppUpdateMeta.setText("GitHub · XYZ-HUB-TEAM");
+            return;
+        }
+        long diffMin = Math.max(0L, (System.currentTimeMillis() - last) / 60000L);
+        String ago;
+        if (diffMin < 1L) ago = "Just now";
+        else if (diffMin < 60L) ago = diffMin + "m ago";
+        else if (diffMin < 1440L) ago = (diffMin / 60L) + "h ago";
+        else ago = (diffMin / 1440L) + "d ago";
+        tvAppUpdateMeta.setText("Checked " + ago + " · GitHub");
+    }
+
+    private void startUpdateCardAnimations() {
+        stopUpdateCardAnimations();
+        if (ivAppUpdateIcon != null) {
+            ivAppUpdateIcon.setImageResource(R.drawable.ic_refresh);
+            ivAppUpdateIcon.setColorFilter(0xFFFFFFFF);
+            updateSpinAnim = ObjectAnimator.ofFloat(ivAppUpdateIcon, "rotation", 0f, 360f);
+            updateSpinAnim.setDuration(900);
+            updateSpinAnim.setRepeatCount(ValueAnimator.INFINITE);
+            updateSpinAnim.setInterpolator(new LinearInterpolator());
+            updateSpinAnim.start();
+        }
+        if (updateScanBeam != null && updateCardFrame != null) {
+            updateScanBeam.setVisibility(View.VISIBLE);
+            updateScanBeam.setAlpha(0f);
+            updateScanBeam.animate().alpha(1f).setDuration(180).start();
+            updateCardFrame.post(() -> {
+                if (!checkingUpdate || updateScanBeam == null || updateCardFrame == null) return;
+                int w = updateCardFrame.getWidth();
+                int bw = updateScanBeam.getWidth();
+                if (w <= 0) return;
+                float inset = 18f * getResources().getDisplayMetrics().density;
+                float endX = Math.max(0f, w - bw - inset * 2f);
+                if (updateBeamAnim != null) updateBeamAnim.cancel();
+                updateBeamAnim = ObjectAnimator.ofFloat(updateScanBeam, "translationX", 0f, endX);
+                updateBeamAnim.setDuration(980);
+                updateBeamAnim.setRepeatMode(ValueAnimator.REVERSE);
+                updateBeamAnim.setRepeatCount(ValueAnimator.INFINITE);
+                updateBeamAnim.setInterpolator(new PathInterpolator(0.37f, 0f, 0.63f, 1f));
+                updateBeamAnim.start();
+            });
+        }
+        if (updateStatusDot != null) {
+            updateStatusDot.setBackgroundTintList(ColorStateList.valueOf(0xFFFFFFFF));
+            updatePulseAnim = ObjectAnimator.ofFloat(updateStatusDot, "alpha", 0.35f, 1f);
+            updatePulseAnim.setDuration(480);
+            updatePulseAnim.setRepeatMode(ValueAnimator.REVERSE);
+            updatePulseAnim.setRepeatCount(ValueAnimator.INFINITE);
+            updatePulseAnim.start();
+        }
+    }
+
+    private void stopUpdateCardAnimations() {
+        if (updateSpinAnim != null) {
+            updateSpinAnim.cancel();
+            updateSpinAnim = null;
+        }
+        if (ivAppUpdateIcon != null) ivAppUpdateIcon.setRotation(0f);
+        if (updateBeamAnim != null) {
+            updateBeamAnim.cancel();
+            updateBeamAnim = null;
+        }
+        if (updatePulseAnim != null) {
+            updatePulseAnim.cancel();
+            updatePulseAnim = null;
+        }
+        if (updateStatusDot != null) updateStatusDot.setAlpha(1f);
+        if (updateScanBeam != null && updateScanBeam.getVisibility() == View.VISIBLE) {
+            updateScanBeam.animate().alpha(0f).setDuration(200).withEndAction(() -> {
+                if (updateScanBeam != null) updateScanBeam.setVisibility(View.GONE);
+            }).start();
+        }
+    }
+
+    private void pulseReadyHalo() {
+        if (updateIconGlow == null) return;
+        updateIconGlow.animate().cancel();
+        updateIconGlow.setAlpha(0.75f);
+        updateIconGlow.setScaleX(0.9f);
+        updateIconGlow.setScaleY(0.9f);
+        updateIconGlow.animate().alpha(0.22f).scaleX(1.18f).scaleY(1.18f).setDuration(900)
+                .setInterpolator(new PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f)).start();
+    }
+
+    private void checkForAppUpdate() {
+        if (checkingUpdate) return;
+        checkingUpdate = true;
+        cachedAvailableRelease = null;
+        if (tvAppUpdateSub != null) tvAppUpdateSub.setText("Checking GitHub Releases…");
+        if (tvAppUpdateBadge != null) {
+            tvAppUpdateBadge.setText("Scanning");
+            tvAppUpdateBadge.setBackgroundResource(R.drawable.bg_badge);
+            tvAppUpdateBadge.setTextColor(getColor(R.color.accent_silver));
+        }
+        if (btnCheckUpdatePill != null) {
+            btnCheckUpdatePill.setText("Checking…");
+            btnCheckUpdatePill.setBackgroundResource(R.drawable.bg_btn_secondary);
+            btnCheckUpdatePill.setTextColor(getColor(R.color.text_secondary));
+        }
+        startUpdateCardAnimations();
+
+        ioPool.execute(() -> {
+            try {
+                String currentVer = AppUpdater.getCurrentVersion(getApplicationContext());
+                AppUpdater.ReleaseInfo info = AppUpdater.fetchLatestRelease(getApplicationContext());
+                AppSettings.markUpdateChecked(getApplicationContext());
+                boolean newer = AppUpdater.isNewerVersion(info.tagName, currentVer);
+                mainHandler.post(() -> {
+                    checkingUpdate = false;
+                    stopUpdateCardAnimations();
+                    refreshUpdateMetaLabel();
+                    if (isFinishing() || isDestroyed()) return;
+                    if (newer) {
+                        cachedAvailableRelease = info;
+                        if (ivAppUpdateIcon != null) {
+                            ivAppUpdateIcon.setImageResource(R.drawable.ic_download);
+                            ivAppUpdateIcon.setColorFilter(0xFFFFFFFF);
+                        }
+                        if (updateStatusDot != null) {
+                            updateStatusDot.setBackgroundTintList(ColorStateList.valueOf(0xFFFFFFFF));
+                        }
+                        if (tvAppUpdateSub != null) {
+                            tvAppUpdateSub.setText("v" + info.versionName + " ready to download");
+                        }
+                        if (tvAppUpdateBadge != null) {
+                            tvAppUpdateBadge.setText("NEW");
+                            tvAppUpdateBadge.setBackgroundResource(R.drawable.bg_chip_active);
+                            tvAppUpdateBadge.setTextColor(getColor(R.color.chip_active_text));
+                        }
+                        if (btnCheckUpdatePill != null) {
+                            btnCheckUpdatePill.setText("Update");
+                            btnCheckUpdatePill.setBackgroundResource(R.drawable.bg_btn_primary);
+                            btnCheckUpdatePill.setTextColor(getColor(R.color.accent_ink));
+                        }
+                        pulseReadyHalo();
+                        openUpdateDialog(info, currentVer);
+                    } else {
+                        if (ivAppUpdateIcon != null) {
+                            ivAppUpdateIcon.setImageResource(R.drawable.ic_check);
+                            ivAppUpdateIcon.setColorFilter(getColor(R.color.status_ok));
+                        }
+                        if (updateStatusDot != null) {
+                            updateStatusDot.setBackgroundTintList(ColorStateList.valueOf(getColor(R.color.status_ok)));
+                        }
+                        if (tvAppUpdateSub != null) {
+                            tvAppUpdateSub.setText("You're on the latest release");
+                        }
+                        if (tvAppUpdateBadge != null) {
+                            tvAppUpdateBadge.setText("Latest");
+                            tvAppUpdateBadge.setBackgroundResource(R.drawable.bg_badge);
+                            tvAppUpdateBadge.setTextColor(getColor(R.color.status_ok));
+                        }
+                        if (btnCheckUpdatePill != null) {
+                            btnCheckUpdatePill.setText("Recheck");
+                            btnCheckUpdatePill.setBackgroundResource(R.drawable.bg_btn_secondary);
+                            btnCheckUpdatePill.setTextColor(getColor(R.color.text_primary));
+                        }
+                        if (updateIconGlow != null) {
+                            updateIconGlow.setAlpha(0f);
+                        }
+                        toast("Sensei Down v" + currentVer + " is up to date");
+                    }
+                });
+            } catch (Exception e) {
+                String msg = e.getMessage() != null ? e.getMessage() : "Unable to reach GitHub.";
+                mainHandler.post(() -> {
+                    checkingUpdate = false;
+                    stopUpdateCardAnimations();
+                    if (isFinishing() || isDestroyed()) return;
+                    if (ivAppUpdateIcon != null) {
+                        ivAppUpdateIcon.setImageResource(R.drawable.ic_refresh);
+                        ivAppUpdateIcon.setColorFilter(getColor(R.color.accent_silver));
+                    }
+                    if (updateStatusDot != null) {
+                        updateStatusDot.setBackgroundTintList(ColorStateList.valueOf(getColor(R.color.status_danger)));
+                    }
+                    if (tvAppUpdateSub != null) tvAppUpdateSub.setText("Check failed — tap to retry");
+                    if (tvAppUpdateBadge != null) {
+                        tvAppUpdateBadge.setText("Offline");
+                        tvAppUpdateBadge.setBackgroundResource(R.drawable.bg_badge);
+                        tvAppUpdateBadge.setTextColor(getColor(R.color.status_danger));
+                    }
+                    if (btnCheckUpdatePill != null) {
+                        btnCheckUpdatePill.setText("Retry");
+                        btnCheckUpdatePill.setBackgroundResource(R.drawable.bg_btn_secondary);
+                        btnCheckUpdatePill.setTextColor(getColor(R.color.text_primary));
+                    }
+                    toast(msg);
+                });
+            }
+        });
+    }
+
+    private void openUpdateDialog(AppUpdater.ReleaseInfo info, String currentVer) {
+        activeUpdateCancel = UpdateDialogHelper.show(this, ioPool, info, currentVer, new UpdateDialogHelper.Listener() {
+            @Override
+            public void onLater() {
+                // Keep the card glowing with the Update pill so user can install anytime
+            }
+
+            @Override
+            public void onPendingInstallPermission(File apkFile) {
+                pendingInstallApk = apkFile;
+            }
+        });
     }
 
     private void showLegalDialog(String title, String body) {

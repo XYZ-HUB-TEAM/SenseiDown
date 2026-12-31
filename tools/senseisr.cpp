@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -12,6 +13,7 @@
 #include "gpu.h"
 #include "mat.h"
 #include "net.h"
+#include "pipelinecache.h"
 
 namespace {
 
@@ -45,6 +47,29 @@ static bool write_all(FILE* f, const void* src, size_t n) {
     return true;
 }
 
+static std::string file_stem(const char* path) {
+    if (!path) return "model";
+    std::string s(path);
+    size_t slash = s.find_last_of("/\\");
+    if (slash != std::string::npos) s = s.substr(slash + 1);
+    size_t dot = s.find_last_of('.');
+    if (dot != std::string::npos && dot > 0) s = s.substr(0, dot);
+    for (char& c : s) {
+        bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                  (c >= '0' && c <= '9') || c == '_' || c == '-';
+        if (!ok) c = '_';
+    }
+    return s.empty() ? "model" : s;
+}
+
+static std::string uuid_prefix_hex(const uint8_t* uuid) {
+    if (!uuid) return "00000000";
+    char buf[17];
+    std::snprintf(buf, sizeof(buf), "%02x%02x%02x%02x%02x%02x%02x%02x",
+                  uuid[0], uuid[1], uuid[2], uuid[3], uuid[4], uuid[5], uuid[6], uuid[7]);
+    return std::string(buf);
+}
+
 static bool run_inference(
     const char* param_path,
     const char* bin_path,
@@ -52,11 +77,17 @@ static bool run_inference(
     int tile_size,
     int pad,
     bool use_vulkan,
+    const char* cache_dir,
     int w,
     int h,
     const std::vector<uint8_t>& in_rgb,
     std::vector<uint8_t>& out_rgb
 ) {
+    std::unique_ptr<ncnn::PipelineCache> pcache;
+    std::string cache_file;
+    bool loaded_cache = false;
+    size_t loaded_entries = 0;
+
     ncnn::Net net;
     net.opt.lightmode = true;
     net.opt.use_vulkan_compute = use_vulkan;
@@ -67,7 +98,31 @@ static bool run_inference(
     net.opt.num_threads = std::max(1, ncnn::get_big_cpu_count());
 
     if (use_vulkan) {
-        net.set_vulkan_device(0);
+        ncnn::VulkanDevice* vkdev = ncnn::get_gpu_device(0);
+        net.set_vulkan_device(vkdev);
+        if (vkdev && cache_dir && cache_dir[0] != '\0') {
+            pcache.reset(new ncnn::PipelineCache(vkdev));
+            std::string dir(cache_dir);
+            while (!dir.empty() && dir.back() == '/') dir.pop_back();
+            cache_file = dir + "/" + file_stem(param_path) + "_" +
+                         uuid_prefix_hex(vkdev->info.pipeline_cache_uuid()) + ".pcache";
+            FILE* cf = std::fopen(cache_file.c_str(), "rb");
+            if (cf) {
+                std::fseek(cf, 0, SEEK_END);
+                long sz = std::ftell(cf);
+                std::fseek(cf, 0, SEEK_SET);
+                if (sz > 0 && sz < 64L * 1024L * 1024L) {
+                    if (pcache->load_cache(cf) == 0) {
+                        loaded_cache = true;
+                        loaded_entries = pcache->size();
+                    }
+                }
+                std::fclose(cf);
+            }
+            net.opt.pipeline_cache = pcache.get();
+            std::printf("CACHE %s %zu\n", loaded_cache ? "hit" : "miss", loaded_entries);
+            std::fflush(stdout);
+        }
     }
 
     if (net.load_param(param_path) != 0 || net.load_model(bin_path) != 0) {
@@ -168,6 +223,23 @@ static bool run_inference(
             std::fflush(stdout);
         }
     }
+
+    if (pcache && !cache_file.empty()) {
+        size_t new_entries = pcache->size();
+        if (new_entries > 0 && (!loaded_cache || new_entries > loaded_entries)) {
+            std::string tmp_path = cache_file + ".tmp";
+            if (pcache->save_cache(tmp_path.c_str()) == 0) {
+                if (std::rename(tmp_path.c_str(), cache_file.c_str()) != 0) {
+                    std::remove(tmp_path.c_str());
+                } else {
+                    std::printf("CACHE saved %zu\n", new_entries);
+                    std::fflush(stdout);
+                }
+            } else {
+                std::remove(tmp_path.c_str());
+            }
+        }
+    }
     return true;
 }
 
@@ -175,7 +247,7 @@ static bool run_inference(
 
 int main(int argc, char** argv) {
     if (argc < 8) {
-        std::fprintf(stderr, "Usage: %s <param> <bin> <scale> <tile> <pad> <in.rgb> <out.rgb> [cpu|auto]\n", argv[0]);
+        std::fprintf(stderr, "Usage: %s <param> <bin> <scale> <tile> <pad> <in.rgb> <out.rgb> [cpu|auto] [cache_dir]\n", argv[0]);
         return 2;
     }
 
@@ -187,6 +259,7 @@ int main(int argc, char** argv) {
     const char* in_path = argv[6];
     const char* out_path = argv[7];
     const bool force_cpu = (argc >= 9 && std::strcmp(argv[8], "cpu") == 0);
+    const char* cache_dir = (argc >= 10) ? argv[9] : nullptr;
 
     if (scale != 2 && scale != 4) {
         std::fprintf(stderr, "Unsupported scale %d\n", scale);
@@ -223,7 +296,7 @@ int main(int argc, char** argv) {
         }
         int gpus = ncnn::get_gpu_count();
         if (gpus > 0) {
-            ok = run_inference(param_path, bin_path, scale, req_tile, pad, true,
+            ok = run_inference(param_path, bin_path, scale, req_tile, pad, true, cache_dir,
                                static_cast<int>(hdr.width), static_cast<int>(hdr.height), in_rgb, out_rgb);
         }
         ncnn::destroy_gpu_instance();
@@ -231,7 +304,7 @@ int main(int argc, char** argv) {
 
     if (!ok) {
         int cpu_tile = std::min(req_tile, 128);
-        ok = run_inference(param_path, bin_path, scale, cpu_tile, pad, false,
+        ok = run_inference(param_path, bin_path, scale, cpu_tile, pad, false, nullptr,
                            static_cast<int>(hdr.width), static_cast<int>(hdr.height), in_rgb, out_rgb);
     }
 

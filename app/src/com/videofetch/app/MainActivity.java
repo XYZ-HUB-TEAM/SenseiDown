@@ -57,6 +57,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.File;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -67,6 +68,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends Activity implements DownloadService.Listener {
@@ -75,6 +77,9 @@ public class MainActivity extends Activity implements DownloadService.Listener {
     private static final int REQ_STUDIO_PICK_VIDEO = 305;
     private static final int REQ_STUDIO_PICK_IMAGE = 306;
     private static boolean splashShownThisProcess = false;
+    private static boolean appOpenUpdateChecked = false;
+    private AtomicBoolean activeAppUpdateCancel = null;
+    private File pendingInstallApk = null;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService ioPool = Executors.newCachedThreadPool();
@@ -187,6 +192,11 @@ public class MainActivity extends Activity implements DownloadService.Listener {
     private ImageView ivPreviewThumb;
     private TextView tvPreviewPlatform, tvPreviewTitle, tvPreviewMeta;
     private ObjectAnimator shimmerAnim;
+    private View trimSection, trimInputsRow;
+    private TextView tvTrimReadout, btnToggleTrim, btnTrimReset;
+    private EditText etTrimStart, etTrimEnd;
+    private boolean trimEnabled = false;
+    private long resolvedPreviewDurationSec = 0L;
 
     private View queueCard;
     private TextView tvQueueHeader, btnClearQueue, btnCancelAllQueue;
@@ -231,6 +241,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
         requestNeededPermissions();
         refreshDownloadsList();
         handleIncomingIntent(getIntent());
+        scheduleSilentUpdateCheck();
     }
 
     @Override
@@ -278,6 +289,12 @@ public class MainActivity extends Activity implements DownloadService.Listener {
         DownloadService.setListener(this);
         checkClipboardForLink();
         refreshDownloadsList();
+        if (pendingInstallApk != null && pendingInstallApk.exists()
+                && (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getPackageManager().canRequestPackageInstalls())) {
+            File apk = pendingInstallApk;
+            pendingInstallApk = null;
+            AppUpdater.launchInstallOrRequestPermission(this, apk);
+        }
     }
 
     @Override
@@ -347,6 +364,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
         if (pendingDebounceScan != null) mainHandler.removeCallbacks(pendingDebounceScan);
         for (Runnable r : splashTimers) mainHandler.removeCallbacks(r);
         splashTimers.clear();
+        if (activeAppUpdateCancel != null) activeAppUpdateCancel.set(true);
         ioPool.shutdownNow();
         super.onDestroy();
     }
@@ -512,6 +530,13 @@ public class MainActivity extends Activity implements DownloadService.Listener {
         tvPreviewPlatform = findViewById(R.id.tvPreviewPlatform);
         tvPreviewTitle = findViewById(R.id.tvPreviewTitle);
         tvPreviewMeta = findViewById(R.id.tvPreviewMeta);
+        trimSection = findViewById(R.id.trimSection);
+        trimInputsRow = findViewById(R.id.trimInputsRow);
+        tvTrimReadout = findViewById(R.id.tvTrimReadout);
+        btnToggleTrim = findViewById(R.id.btnToggleTrim);
+        btnTrimReset = findViewById(R.id.btnTrimReset);
+        etTrimStart = findViewById(R.id.etTrimStart);
+        etTrimEnd = findViewById(R.id.etTrimEnd);
 
         queueCard = findViewById(R.id.queueCard);
         tvQueueHeader = findViewById(R.id.tvQueueHeader);
@@ -648,7 +673,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
         bar.start();
 
         // Minimal status captions across the 5-second pure-cinema splash
-        splashFooter.setText("INITIALIZING · v9.5");
+        splashFooter.setText("INITIALIZING · v9.6");
         scheduleSplashStep(1400, () -> setSplashCaption("TURBO DOWNLOADER"));
         scheduleSplashStep(2850, () -> setSplashCaption("VIDEO STUDIO"));
         scheduleSplashStep(4150, () -> setSplashCaption("READY"));
@@ -1280,6 +1305,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
                         lastScannedUrl = null;
                         resolvedPreviewTitle = null;
                         resolvedPreviewThumbUrl = null;
+                        resetTrimState();
                     }
                     return;
                 }
@@ -1340,6 +1366,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
             lastScannedUrl = null;
             resolvedPreviewTitle = null;
             resolvedPreviewThumbUrl = null;
+            resetTrimState();
         });
 
         View btnPaste = findViewById(R.id.btnPaste);
@@ -1353,9 +1380,41 @@ public class MainActivity extends Activity implements DownloadService.Listener {
 
         for (View b : new View[]{btnPaste, btnDownload, btnPreview, btnUpdateEngine, btnSettings,
                 btnMainPickGallery, btnMainPickImage, clipboardBanner, playlistBanner, btnClearQueue, btnCancelAllQueue,
-                chipFilterAll, chipFilterVideo, chipFilterAudio, btnLibrarySort, btnClearFilter}) {
+                chipFilterAll, chipFilterVideo, chipFilterAudio, btnLibrarySort, btnClearFilter, btnToggleTrim, btnTrimReset}) {
             applyPressSpring(b);
         }
+
+        if (btnToggleTrim != null) {
+            btnToggleTrim.setOnClickListener(v -> {
+                trimEnabled = !trimEnabled;
+                if (trimEnabled && etTrimEnd != null && etTrimEnd.getText().toString().trim().isEmpty()) {
+                    long defEnd = resolvedPreviewDurationSec > 0
+                            ? Math.min(resolvedPreviewDurationSec, 30L)
+                            : 30L;
+                    etTrimEnd.setText(formatClipTime(defEnd));
+                }
+                animateLayoutChange();
+                updateTrimUi();
+            });
+        }
+        if (btnTrimReset != null) {
+            btnTrimReset.setOnClickListener(v -> {
+                if (etTrimStart != null) etTrimStart.setText("00:00");
+                if (etTrimEnd != null) {
+                    etTrimEnd.setText(resolvedPreviewDurationSec > 0 ? formatClipTime(resolvedPreviewDurationSec) : "");
+                }
+                updateTrimUi();
+            });
+        }
+        TextWatcher trimWatcher = new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                updateTrimUi();
+            }
+        };
+        if (etTrimStart != null) etTrimStart.addTextChangedListener(trimWatcher);
+        if (etTrimEnd != null) etTrimEnd.addTextChangedListener(trimWatcher);
 
         btnSettings.setOnClickListener(v -> {
             btnSettings.animate()
@@ -1783,6 +1842,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
             info.append(" · ~").append(UrlUtils.formatBytes(selectedFormat.estSizeBytes));
         }
         tvFormatMeta.setText(info.toString());
+        updateTrimUi();
         updateDownloadButtonState();
     }
 
@@ -1798,9 +1858,11 @@ public class MainActivity extends Activity implements DownloadService.Listener {
             } else if (selectedFormat.isImage) {
                 tvDownloadBtn.setText(busy ? "Queue Thumbnail" : "Download Thumbnail");
             } else if (selectedFormat.isAudio) {
-                tvDownloadBtn.setText(busy ? "Queue MP3" : getString(R.string.btn_download_mp3));
+                String verb = trimEnabled ? (busy ? "Queue Clip MP3" : "Download Clip MP3") : (busy ? "Queue MP3" : getString(R.string.btn_download_mp3));
+                tvDownloadBtn.setText(verb);
             } else {
-                tvDownloadBtn.setText((busy ? "Queue " : "Download ") + selectedFormat.chipLabel);
+                String prefix = trimEnabled ? (busy ? "Queue Clip " : "Clip ") : (busy ? "Queue " : "Download ");
+                tvDownloadBtn.setText(prefix + selectedFormat.chipLabel);
             }
         }
     }
@@ -1869,6 +1931,28 @@ public class MainActivity extends Activity implements DownloadService.Listener {
     }
 
     private void enqueueCurrentFormat(String url) {
+        String clipRange = null;
+        String formatLabel = selectedFormat.fullLabel;
+        if (trimEnabled && !selectedFormat.isImage) {
+            long startSec = parseTimestampSec(etTrimStart != null ? etTrimStart.getText().toString() : "0");
+            long endSec = parseTimestampSec(etTrimEnd != null ? etTrimEnd.getText().toString() : "");
+            if (startSec < 0 || endSec < 0) {
+                toast("Enter valid times like 00:15 and 00:45");
+                return;
+            }
+            if (endSec <= startSec) {
+                toast("End time must be after Start time");
+                return;
+            }
+            if (resolvedPreviewDurationSec > 0 && endSec > resolvedPreviewDurationSec) {
+                toast("End time exceeds video length (" + formatClipTime(resolvedPreviewDurationSec) + ")");
+                return;
+            }
+            String st = formatClipTime(startSec);
+            String en = formatClipTime(endSec);
+            clipRange = "*" + st + "-" + en;
+            formatLabel = selectedFormat.fullLabel + " · " + st + "–" + en;
+        }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_PERMISSIONS);
         }
@@ -1881,11 +1965,147 @@ public class MainActivity extends Activity implements DownloadService.Listener {
                 : (url.equals(lastPreviewUrl) ? resolvedPreviewThumbUrl : null);
         boolean wasBusy = DownloadService.isDownloading();
         DownloadService.enqueue(this, url, selectedFormat.id, selectedFormat.formatSpec,
-                selectedFormat.fullLabel, selectedFormat.isAudio, selectedFormat.isImage, title, thumbUrl);
+                formatLabel, selectedFormat.isAudio, selectedFormat.isImage, title, thumbUrl, clipRange);
         if (wasBusy) {
             toast("Added to queue (" + (DownloadService.getPendingCount() + 1) + ")");
         }
         updateDownloadButtonState();
+    }
+
+    private void resetTrimState() {
+        trimEnabled = false;
+        resolvedPreviewDurationSec = 0L;
+        if (etTrimStart != null) etTrimStart.setText("00:00");
+        if (etTrimEnd != null) etTrimEnd.setText("");
+        updateTrimUi();
+    }
+
+    private void updateTrimUi() {
+        if (trimSection == null) return;
+        boolean hideForImage = selectedFormat != null && selectedFormat.isImage;
+        trimSection.setVisibility(hideForImage ? View.GONE : View.VISIBLE);
+        if (hideForImage) {
+            if (trimInputsRow != null) trimInputsRow.setVisibility(View.GONE);
+            return;
+        }
+        if (btnToggleTrim != null) {
+            btnToggleTrim.setText(trimEnabled ? "On" : "Off");
+            btnToggleTrim.setBackgroundResource(trimEnabled ? R.drawable.bg_chip_active : R.drawable.bg_chip_inactive);
+            btnToggleTrim.setTextColor(getColor(trimEnabled ? R.color.chip_active_text : R.color.text_secondary));
+        }
+        if (trimInputsRow != null) {
+            trimInputsRow.setVisibility(trimEnabled ? View.VISIBLE : View.GONE);
+        }
+        if (tvTrimReadout != null) {
+            if (!trimEnabled) {
+                tvTrimReadout.setText(resolvedPreviewDurationSec > 0
+                        ? "Full · " + formatClipTime(resolvedPreviewDurationSec)
+                        : "Full media");
+                tvTrimReadout.setTextColor(getColor(R.color.text_muted));
+            } else {
+                long s = parseTimestampSec(etTrimStart != null ? etTrimStart.getText().toString() : "");
+                long e = parseTimestampSec(etTrimEnd != null ? etTrimEnd.getText().toString() : "");
+                if (s < 0 || e < 0) {
+                    tvTrimReadout.setText("Use MM:SS format");
+                    tvTrimReadout.setTextColor(getColor(R.color.status_danger));
+                } else if (e <= s) {
+                    tvTrimReadout.setText("End must be > Start");
+                    tvTrimReadout.setTextColor(getColor(R.color.status_danger));
+                } else if (resolvedPreviewDurationSec > 0 && e > resolvedPreviewDurationSec) {
+                    tvTrimReadout.setText("Max " + formatClipTime(resolvedPreviewDurationSec));
+                    tvTrimReadout.setTextColor(getColor(R.color.status_danger));
+                } else {
+                    tvTrimReadout.setText(formatClipTime(s) + "–" + formatClipTime(e) + " · " + (e - s) + "s");
+                    tvTrimReadout.setTextColor(getColor(R.color.accent_silver));
+                }
+            }
+        }
+        updateDownloadButtonState();
+    }
+
+    private static long parseTimestampSec(String raw) {
+        if (raw == null) return -1L;
+        String s = raw.trim();
+        if (s.isEmpty()) return -1L;
+        String[] parts = s.split(":");
+        try {
+            if (parts.length == 1) {
+                long v = Long.parseLong(parts[0].trim());
+                return v >= 0 ? v : -1L;
+            } else if (parts.length == 2) {
+                long m = Long.parseLong(parts[0].trim());
+                long sec = Long.parseLong(parts[1].trim());
+                if (m < 0 || sec < 0 || sec >= 60) return -1L;
+                return m * 60L + sec;
+            } else if (parts.length == 3) {
+                long h = Long.parseLong(parts[0].trim());
+                long m = Long.parseLong(parts[1].trim());
+                long sec = Long.parseLong(parts[2].trim());
+                if (h < 0 || m < 0 || m >= 60 || sec < 0 || sec >= 60) return -1L;
+                return h * 3600L + m * 60L + sec;
+            }
+        } catch (NumberFormatException ignored) {
+        }
+        return -1L;
+    }
+
+    private static String formatClipTime(long totalSec) {
+        if (totalSec < 0) totalSec = 0;
+        long h = totalSec / 3600L;
+        long m = (totalSec % 3600L) / 60L;
+        long s = totalSec % 60L;
+        if (h > 0) {
+            return String.format(java.util.Locale.US, "%d:%02d:%02d", h, m, s);
+        }
+        return String.format(java.util.Locale.US, "%02d:%02d", m, s);
+    }
+
+    private void scheduleSilentUpdateCheck() {
+        if (appOpenUpdateChecked) return;
+        appOpenUpdateChecked = true;
+        // Start fetching immediately in the background (often completes during splash!)
+        mainHandler.postDelayed(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            ioPool.execute(() -> {
+                try {
+                    String currentVer = AppUpdater.getCurrentVersion(getApplicationContext());
+                    AppUpdater.ReleaseInfo info = AppUpdater.fetchLatestRelease(getApplicationContext());
+                    AppSettings.markUpdateChecked(getApplicationContext());
+                    if (!AppUpdater.isNewerVersion(info.tagName, currentVer)) return;
+                    showAppUpdateAfterSplash(info, currentVer, 0);
+                } catch (Throwable ignored) {
+                }
+            });
+        }, 700L);
+    }
+
+    private void showAppUpdateAfterSplash(AppUpdater.ReleaseInfo info, String currentVer, int attempt) {
+        if (isFinishing() || isDestroyed() || attempt > 40) return;
+        boolean splashVisible = splashOverlay != null && splashOverlay.getVisibility() == View.VISIBLE;
+        if (splashVisible || vaultOpening) {
+            mainHandler.postDelayed(() -> showAppUpdateAfterSplash(info, currentVer, attempt + 1), 280L);
+            return;
+        }
+        mainHandler.postDelayed(() -> {
+            if (isFinishing() || isDestroyed() || vaultOpening) return;
+            activeAppUpdateCancel = UpdateDialogHelper.show(
+                    this,
+                    ioPool,
+                    info,
+                    currentVer,
+                    new UpdateDialogHelper.Listener() {
+                        @Override
+                        public void onLater() {
+                            // Dismissed for this app open only; reminds again next cold launch
+                        }
+
+                        @Override
+                        public void onPendingInstallPermission(File apkFile) {
+                            pendingInstallApk = apkFile;
+                        }
+                    }
+            );
+        }, 240L);
     }
 
     private void fetchPreviewForUrl(String url) {
@@ -1899,6 +2119,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
         lastScannedUrl = normUrl;
         resolvedPreviewTitle = null;
         resolvedPreviewThumbUrl = null;
+        resetTrimState();
         fetchingPreview = true;
 
         animateLayoutChange();
@@ -1938,8 +2159,10 @@ public class MainActivity extends Activity implements DownloadService.Listener {
                             meta.append(quick.uploader);
                         }
                         if (quick.durationSeconds > 0) {
+                            resolvedPreviewDurationSec = quick.durationSeconds;
                             if (meta.length() > 0) meta.append("  ·  ");
                             meta.append(UrlUtils.formatDuration(quick.durationSeconds));
+                            updateTrimUi();
                         }
                         tvPreviewMeta.setText(meta.length() > 0 ? meta.toString() : "Scanning qualities…");
                     }
@@ -1990,8 +2213,10 @@ public class MainActivity extends Activity implements DownloadService.Listener {
                         meta.append(scan.uploader);
                     }
                     if (scan.durationSeconds > 0) {
+                        resolvedPreviewDurationSec = scan.durationSeconds;
                         if (meta.length() > 0) meta.append("  ·  ");
                         meta.append(UrlUtils.formatDuration(scan.durationSeconds));
+                        updateTrimUi();
                     }
                     if (scan.formats != null && !scan.formats.isEmpty()) {
                         if (meta.length() > 0) meta.append("  ·  ");

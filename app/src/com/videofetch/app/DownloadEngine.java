@@ -842,7 +842,13 @@ public class DownloadEngine {
 
     public static DownloadItem download(Context ctx, String rawUrl, String formatId, String formatSpec, String formatLabel,
                                         boolean isAudioReq, boolean isImageReq, String knownThumbUrl, String knownTitle, int mp3BitrateKbps, String processId, Callback cb) throws Exception {
+        return download(ctx, rawUrl, formatId, formatSpec, formatLabel, isAudioReq, isImageReq, knownThumbUrl, knownTitle, mp3BitrateKbps, null, processId, cb);
+    }
+
+    public static DownloadItem download(Context ctx, String rawUrl, String formatId, String formatSpec, String formatLabel,
+                                        boolean isAudioReq, boolean isImageReq, String knownThumbUrl, String knownTitle, int mp3BitrateKbps, String clipRange, String processId, Callback cb) throws Exception {
         String url = UrlUtils.normalizeUrl(rawUrl);
+        String effectiveClip = (clipRange != null && !clipRange.trim().isEmpty() && !isImageReq) ? clipRange.trim() : null;
         int bitrateKbps = (mp3BitrateKbps == 128 || mp3BitrateKbps == 320) ? mp3BitrateKbps : 192;
         String effectiveSpec = (formatSpec != null && !formatSpec.trim().isEmpty())
                 ? formatSpec.trim()
@@ -873,35 +879,38 @@ public class DownloadEngine {
             }
 
             // FAST LANE 1: Use ALREADY-RESOLVED direct stream URLs from scanRealFormats (0ms re-extraction!)
-            FormatOption cachedOpt = getCachedFormat(url, formatId);
-            if (cachedOpt != null) {
-                try {
-                    DownloadItem fast = tryDownloadFromCachedFormat(ctx, cachedOpt, url, knownTitle, platform, bitrateKbps, jobDir, processId, cancelled, cb);
-                    if (fast != null) return fast;
-                } catch (PausedException pe) {
-                    keepJobDir = true;
-                    throw pe;
-                } catch (CancelledException ce) {
-                    throw ce;
-                } catch (Exception ignored) {
-                    if (paused.get()) { keepJobDir = true; throw new PausedException(); }
-                    if (cancelled.get()) throw new CancelledException();
-                    clearDir(jobDir); // expired CDN URL or mux fallback -> continue cleanly to yt-dlp
+            // Bypass when trimming a clip so yt-dlp + FFmpeg perform frame-accurate section cuts.
+            if (effectiveClip == null) {
+                FormatOption cachedOpt = getCachedFormat(url, formatId);
+                if (cachedOpt != null) {
+                    try {
+                        DownloadItem fast = tryDownloadFromCachedFormat(ctx, cachedOpt, url, knownTitle, platform, bitrateKbps, jobDir, processId, cancelled, cb);
+                        if (fast != null) return fast;
+                    } catch (PausedException pe) {
+                        keepJobDir = true;
+                        throw pe;
+                    } catch (CancelledException ce) {
+                        throw ce;
+                    } catch (Exception ignored) {
+                        if (paused.get()) { keepJobDir = true; throw new PausedException(); }
+                        if (cancelled.get()) throw new CancelledException();
+                        clearDir(jobDir); // expired CDN URL or mux fallback -> continue cleanly to yt-dlp
+                    }
                 }
-            }
 
-            // FAST LANE 2: Direct media file URL
-            if (!isAudioReq && UrlUtils.hasDirectMediaExtension(url)) {
-                ProbeResult probe = probeUrl(url);
-                if (looksLikeDirectMedia(url, probe.contentType)) {
-                    return downloadDirectFast(ctx, probe, url, knownTitle, platform, jobDir, processId, cancelled, cb, null, null);
+                // FAST LANE 2: Direct media file URL
+                if (!isAudioReq && UrlUtils.hasDirectMediaExtension(url)) {
+                    ProbeResult probe = probeUrl(url);
+                    if (looksLikeDirectMedia(url, probe.contentType)) {
+                        return downloadDirectFast(ctx, probe, url, knownTitle, platform, jobDir, processId, cancelled, cb, null, null);
+                    }
                 }
             }
 
             // FULL ENGINE: yt-dlp native turbo (skips slow aria2c 16x handshake stall) + no-login WebView fallback
-            cb.onStage("Resolving stream...", 0, platform);
+            cb.onStage(effectiveClip != null ? "Preparing clip cut..." : "Resolving stream...", 0, platform);
             try {
-                return downloadWithYtDlpTurbo(ctx, url, effectiveSpec, effectiveLabel, isAudioReq, bitrateKbps, knownTitle, platform, jobDir, processId, cancelled, cb);
+                return downloadWithYtDlpTurbo(ctx, url, effectiveSpec, effectiveLabel, isAudioReq, bitrateKbps, effectiveClip, knownTitle, platform, jobDir, processId, cancelled, cb);
             } catch (PausedException pe) {
                 keepJobDir = true;
                 throw pe;
@@ -1679,7 +1688,7 @@ public class DownloadEngine {
     }
 
     private static DownloadItem downloadWithYtDlpTurbo(
-            Context ctx, String url, String formatSpec, String formatLabel, boolean isAudioReq, int mp3BitrateKbps, String knownTitle,
+            Context ctx, String url, String formatSpec, String formatLabel, boolean isAudioReq, int mp3BitrateKbps, String clipRange, String knownTitle,
             String platform, File jobDir, String processId, AtomicBoolean cancelled, Callback cb
     ) throws Exception {
         ensureEngineReady(ctx, cb);
@@ -1687,7 +1696,7 @@ public class DownloadEngine {
 
         // Use yt-dlp's native concurrent-fragment turbo engine directly:
         // avoids aria2c's slow 16-connection handshake stall that left the UI on "Preparing stream..."
-        executeYtDlp(ctx, url, formatSpec, isAudioReq, mp3BitrateKbps, platform, jobDir, processId, cancelled, cb, false);
+        executeYtDlp(ctx, url, formatSpec, isAudioReq, mp3BitrateKbps, clipRange, platform, jobDir, processId, cancelled, cb, false);
 
         if (isPaused(processId)) throw new PausedException();
         if (cancelled.get()) throw new CancelledException();
@@ -1702,9 +1711,19 @@ public class DownloadEngine {
         String rawName = resultFile.getName();
         boolean isAudio = isAudioReq || UrlUtils.isAudioFile(rawName);
         String mime = UrlUtils.guessMimeType(rawName, isAudio);
+        String clipTag = "";
+        if (clipRange != null && !clipRange.isEmpty()) {
+            String rawR = clipRange.startsWith("*") ? clipRange.substring(1) : clipRange;
+            int dash = rawR.indexOf('-');
+            if (dash > 0) {
+                clipTag = " (" + rawR.substring(0, dash).replace(':', '-') + " to " + rawR.substring(dash + 1).replace(':', '-') + ")";
+            } else {
+                clipTag = " (clip)";
+            }
+        }
         String desiredName = (knownTitle != null && !knownTitle.trim().isEmpty())
-                ? knownTitle.trim() + getExtension(rawName)
-                : rawName;
+                ? knownTitle.trim() + clipTag + getExtension(rawName)
+                : stripExtension(rawName) + clipTag + getExtension(rawName);
 
         MediaSaver.SavedFile saved = MediaSaver.saveToDownloads(ctx, resultFile, desiredName, mime);
 
@@ -1725,10 +1744,10 @@ public class DownloadEngine {
     }
 
     private static void executeYtDlp(
-            Context ctx, String url, String formatSpec, boolean isAudioReq, int mp3BitrateKbps, String platform,
+            Context ctx, String url, String formatSpec, boolean isAudioReq, int mp3BitrateKbps, String clipRange, String platform,
             File jobDir, String processId, AtomicBoolean cancelled, Callback cb, boolean useAria
     ) throws Exception {
-        cb.onStage(useAria ? "Connecting (16× Turbo)..." : "Resolving stream...", 0, platform);
+        cb.onStage(clipRange != null ? "Trimming clip..." : (useAria ? "Connecting (16× Turbo)..." : "Resolving stream..."), 0, platform);
 
         YoutubeDLRequest request = new YoutubeDLRequest(url);
         request.addOption("--no-playlist");
@@ -1751,6 +1770,11 @@ public class DownloadEngine {
         if (useAria) {
             request.addOption("--downloader", "libaria2c.so");
             request.addOption("--external-downloader-args", "aria2c:-x 16 -s 16 -k 1M --file-allocation=none --max-tries=4 --retry-wait=1");
+        }
+
+        if (clipRange != null && !clipRange.isEmpty()) {
+            request.addOption("--download-sections", clipRange);
+            request.addOption("--force-keyframes-at-cuts");
         }
 
         if (isAudioReq) {

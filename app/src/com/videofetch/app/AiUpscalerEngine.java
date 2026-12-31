@@ -97,7 +97,7 @@ public class AiUpscalerEngine {
                 conn.setInstanceFollowRedirects(false);
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(30000);
-                conn.setRequestProperty("User-Agent", "SenseiDown/9.5");
+                conn.setRequestProperty("User-Agent", "SenseiDown/9.6");
                 int code = conn.getResponseCode();
                 if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                     String loc = conn.getHeaderField("Location");
@@ -187,6 +187,14 @@ public class AiUpscalerEngine {
         return dir;
     }
 
+    private static File ensureShaderCacheDir(Context ctx) {
+        File dir = new File(ctx.getNoBackupFilesDir(), "sr_cache");
+        if (!dir.exists()) {
+            dir.mkdirs();
+        }
+        return dir;
+    }
+
     private static File[] ensureModelPair(Context ctx, boolean isAnime, boolean usePro, int modelScale) throws IOException {
         File dir = new File(ctx.getNoBackupFilesDir(), "sr_models");
         if (!dir.exists() && !dir.mkdirs()) {
@@ -270,6 +278,7 @@ public class AiUpscalerEngine {
             throw new IOException("AI upscaler binary missing from APK.");
         }
         File runtimeDir = ensureRuntimeDir(ctx);
+        File cacheDir = ensureShaderCacheDir(ctx);
         int modelScale = (isAnime && !usePro && targetScale == 2) ? 2 : 4;
         int tileSize = !usePro ? FAST_TILE : (isAnime ? PRO_6B_TILE : ULTRASHARP_TILE);
         int pad = !usePro ? FAST_PAD : (isAnime ? PRO_6B_PAD : ULTRASHARP_PAD);
@@ -289,6 +298,9 @@ public class AiUpscalerEngine {
         cmd.add(inRgb.getAbsolutePath());
         cmd.add(outRgb.getAbsolutePath());
         cmd.add("auto");
+        if (cacheDir.exists()) {
+            cmd.add(cacheDir.getAbsolutePath());
+        }
 
         ProcessBuilder pb = new ProcessBuilder(cmd);
         // Isolate NDK r30 libc++_shared.so away from Python/FFmpeg's older libc++_shared.so

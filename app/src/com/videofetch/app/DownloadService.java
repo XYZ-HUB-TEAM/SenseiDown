@@ -50,6 +50,7 @@ public class DownloadService extends Service {
     public static final String EXTRA_TITLE = "title";
     public static final String EXTRA_THUMB_URL = "thumb_url";
     public static final String EXTRA_MP3_BITRATE = "mp3_bitrate";
+    public static final String EXTRA_CLIP_RANGE = "clip_range";
 
     private static final int NOTIF_PROGRESS_ID = 1001;
     private static final int NOTIF_DONE_BASE_ID = 2000;
@@ -74,6 +75,7 @@ public class DownloadService extends Service {
         public String title;
         public String thumbUrl;
         public int mp3Bitrate = 192;
+        public String clipRange = null;
 
         public JobStatus status = JobStatus.QUEUED;
         public String stage = "Queued";
@@ -94,6 +96,7 @@ public class DownloadService extends Service {
             c.title = title;
             c.thumbUrl = thumbUrl;
             c.mp3Bitrate = mp3Bitrate;
+            c.clipRange = clipRange;
             c.status = status;
             c.stage = stage;
             c.progress = progress;
@@ -166,6 +169,11 @@ public class DownloadService extends Service {
 
     public static String enqueue(Context ctx, String url, String formatId, String formatSpec, String formatLabel,
                                  boolean isAudio, boolean isImage, String title, String thumbUrl) {
+        return enqueue(ctx, url, formatId, formatSpec, formatLabel, isAudio, isImage, title, thumbUrl, null);
+    }
+
+    public static String enqueue(Context ctx, String url, String formatId, String formatSpec, String formatLabel,
+                                 boolean isAudio, boolean isImage, String title, String thumbUrl, String clipRange) {
         String id = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         Intent intent = new Intent(ctx, DownloadService.class);
         intent.setAction(ACTION_START);
@@ -178,6 +186,7 @@ public class DownloadService extends Service {
         intent.putExtra(EXTRA_IS_IMAGE, isImage);
         if (title != null && !title.isEmpty()) intent.putExtra(EXTRA_TITLE, title);
         if (thumbUrl != null && !thumbUrl.isEmpty()) intent.putExtra(EXTRA_THUMB_URL, thumbUrl);
+        if (clipRange != null && !clipRange.trim().isEmpty()) intent.putExtra(EXTRA_CLIP_RANGE, clipRange.trim());
         intent.putExtra(EXTRA_MP3_BITRATE, AppSettings.getMp3Bitrate(ctx));
         startServiceCompat(ctx, intent, true);
         return id;
@@ -450,6 +459,8 @@ public class DownloadService extends Service {
                 ? title.trim()
                 : UrlUtils.detectPlatform(job.url) + " video";
         job.thumbUrl = intent.getStringExtra(EXTRA_THUMB_URL);
+        String clip = intent.getStringExtra(EXTRA_CLIP_RANGE);
+        job.clipRange = (clip != null && !clip.trim().isEmpty()) ? clip.trim() : null;
         job.status = JobStatus.QUEUED;
         job.stage = "Queued";
         job.stats = job.formatLabel;
@@ -607,6 +618,7 @@ public class DownloadService extends Service {
                     job.thumbUrl,
                     job.title,
                     job.mp3Bitrate,
+                    job.clipRange,
                     processId,
                     new DownloadEngine.Callback() {
                         @Override

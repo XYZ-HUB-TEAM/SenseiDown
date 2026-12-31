@@ -43,8 +43,8 @@ aapt2 link \
   --extra-packages com.yausername.youtubedl_android:com.yausername.ffmpeg:com.yausername.aria2c \
   --min-sdk-version 24 \
   --target-sdk-version 34 \
-  --version-code 47 \
-  --version-name "9.5.1" \
+  --version-code 49 \
+  --version-name "9.6.1" \
   --auto-add-overlay \
   -0 .raw \
   -o "$BUILD/base.apk" \

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.videofetch.app"
-    android:versionCode="47"
-    android:versionName="9.5.1">
+    android:versionCode="49"
+    android:versionName="9.6.1">
 
     <uses-sdk
         android:minSdkVersion="24"
@@ -16,6 +16,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
@@ -94,6 +95,12 @@
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <provider
+            android:name=".ApkFileProvider"
+            android:authorities="com.videofetch.app.apkprovider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
     </application>
 
