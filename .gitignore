@@ -1,0 +1,17 @@
+# Local build outputs & downloaded dependencies
+/build/
+/build-deps/
+
+# Private signing keys & local secrets (NEVER commit)
+tools/*.jks
+tools/*.keystore
+tools/.keystore.env
+*.jks
+*.keystore
+*.env
+
+# Temporary/OS files
+.DS_Store
+*.log
+*.tmp
+*.apk

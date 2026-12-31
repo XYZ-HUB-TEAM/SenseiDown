@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sensei Down</string>
+    <string name="app_subtitle">Precision Media Downloader</string>
+    <string name="share_label">Download with Sensei Down</string>
+    <string name="url_hint">Paste any video link...</string>
+    <string name="btn_paste">Paste</string>
+    <string name="btn_download">Download Video</string>
+    <string name="btn_download_mp3">Download MP3</string>
+    <string name="btn_preview">Info</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_update_engine">Update</string>
+    <string name="section_downloads">Library</string>
+    <string name="empty_downloads_title">Your library is empty</string>
+    <string name="empty_downloads_sub">Paste a link above or tap Share → Sensei Down from any app.</string>
+    <string name="supported_hint">YouTube · Instagram · TikTok · X · Reddit · Facebook · Vimeo · Direct MP4</string>
+    <string name="search_library_hint">Search library...</string>
+</resources>

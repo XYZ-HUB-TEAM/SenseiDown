@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:centerColor="#131319"
+                android:endColor="#22222B"
+                android:startColor="#07070A" />
+            <corners
+                android:bottomLeftRadius="24dp"
+                android:topLeftRadius="24dp" />
+            <stroke
+                android:width="1dp"
+                android:color="#40FFFFFF" />
+        </shape>
+    </item>
+    <!-- Crisp machined platinum seam bevel -->
+    <item
+        android:width="2dp"
+        android:bottom="14dp"
+        android:gravity="end"
+        android:right="0dp"
+        android:top="14dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="90"
+                android:centerColor="#D8FFFFFF"
+                android:endColor="#1AFFFFFF"
+                android:startColor="#1AFFFFFF" />
+        </shape>
+    </item>
+    <!-- Recessed inner armor plate -->
+    <item
+        android:bottom="22dp"
+        android:left="14dp"
+        android:right="10dp"
+        android:top="22dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="315"
+                android:endColor="#0A0A0E"
+                android:startColor="#1A1A22" />
+            <corners
+                android:bottomLeftRadius="14dp"
+                android:topLeftRadius="14dp" />
+            <stroke
+                android:width="0.75dp"
+                android:color="#24FFFFFF" />
+        </shape>
+    </item>
+</layer-list>

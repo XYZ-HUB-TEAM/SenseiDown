@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pure Obsidian Black & Neutral Graphite Palette -->
+    <color name="bg_root">#000000</color>
+    <color name="bg_splash">#050506</color>
+    <color name="bg_surface">#101012</color>
+    <color name="bg_surface_alt">#141417</color>
+    <color name="bg_elevated">#1B1B1F</color>
+    <color name="bg_input">#0B0B0D</color>
+    <color name="bg_icon_box">#18181B</color>
+
+    <color name="stroke_subtle">#232328</color>
+    <color name="stroke_strong">#3A3A42</color>
+    <color name="stroke_focus">#E4E4E7</color>
+
+    <!-- Crisp Monochrome Accents -->
+    <color name="accent_white">#FFFFFF</color>
+    <color name="accent_silver">#E4E4E7</color>
+    <color name="accent_steel">#A1A1AA</color>
+    <color name="accent_slate">#71717A</color>
+    <color name="accent_ink">#09090B</color>
+
+    <!-- Minimal Semantic Status Colors -->
+    <color name="status_ok">#4ADE80</color>
+    <color name="status_ok_bg">#122218</color>
+    <color name="status_danger">#F87171</color>
+    <color name="status_danger_bg">#1F1214</color>
+    <color name="status_danger_stroke">#3F2024</color>
+
+    <!-- Typography -->
+    <color name="text_primary">#FAFAFA</color>
+    <color name="text_secondary">#A1A1AA</color>
+    <color name="text_muted">#52525B</color>
+    <color name="white">#FFFFFF</color>
+
+    <!-- Components -->
+    <color name="chip_active_bg">#FAFAFA</color>
+    <color name="chip_active_text">#09090B</color>
+    <color name="badge_bg">#1B1B20</color>
+    <color name="progress_track">#222227</color>
+    <color name="shimmer_base">#18181C</color>
+    <color name="shimmer_hi">#27272D</color>
+</resources>

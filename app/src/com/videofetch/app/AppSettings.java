@@ -1,0 +1,139 @@
+package com.videofetch.app;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.os.Build;
+
+import java.io.File;
+
+public class AppSettings {
+    private static final String PREFS = "sensei_down_prefs";
+    private static final String KEY_SAVE_FOLDER = "save_folder";      // Download | Movies | Music
+    private static final String KEY_WIFI_ONLY = "wifi_only";
+    private static final String KEY_AUTO_PASTE = "auto_paste";
+    private static final String KEY_SKIP_SPLASH = "skip_splash";
+    private static final String KEY_MP3_BITRATE = "mp3_bitrate";      // 128 | 192 | 320
+    private static final String KEY_SNOW_BG = "snow_bg";
+
+    private static SharedPreferences prefs(Context ctx) {
+        return ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    public static String getSaveFolder(Context ctx) {
+        String v = prefs(ctx).getString(KEY_SAVE_FOLDER, "Download");
+        if ("Movies".equals(v) || "Music".equals(v)) return v;
+        return "Download";
+    }
+
+    public static void setSaveFolder(Context ctx, String folder) {
+        prefs(ctx).edit().putString(KEY_SAVE_FOLDER, folder).apply();
+    }
+
+    public static String getSaveFolderDisplay(Context ctx) {
+        return getSaveFolder(ctx) + "/SenseiDown";
+    }
+
+    public static boolean isWifiOnly(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_WIFI_ONLY, false);
+    }
+
+    public static void setWifiOnly(Context ctx, boolean val) {
+        prefs(ctx).edit().putBoolean(KEY_WIFI_ONLY, val).apply();
+    }
+
+    public static boolean isAutoPaste(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_AUTO_PASTE, false);
+    }
+
+    public static void setAutoPaste(Context ctx, boolean val) {
+        prefs(ctx).edit().putBoolean(KEY_AUTO_PASTE, val).apply();
+    }
+
+    public static boolean isSkipSplash(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_SKIP_SPLASH, false);
+    }
+
+    public static void setSkipSplash(Context ctx, boolean val) {
+        prefs(ctx).edit().putBoolean(KEY_SKIP_SPLASH, val).apply();
+    }
+
+    public static boolean isSnowEnabled(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_SNOW_BG, true);
+    }
+
+    public static void setSnowEnabled(Context ctx, boolean val) {
+        prefs(ctx).edit().putBoolean(KEY_SNOW_BG, val).apply();
+    }
+
+    public static int getMp3Bitrate(Context ctx) {
+        int b = prefs(ctx).getInt(KEY_MP3_BITRATE, 192);
+        if (b == 128 || b == 320) return b;
+        return 192;
+    }
+
+    public static void setMp3Bitrate(Context ctx, int bitrate) {
+        prefs(ctx).edit().putInt(KEY_MP3_BITRATE, bitrate).apply();
+    }
+
+    public static boolean isOnWifiOrEthernet(Context ctx) {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Network n = cm.getActiveNetwork();
+                if (n == null) return false;
+                NetworkCapabilities caps = cm.getNetworkCapabilities(n);
+                if (caps == null) return false;
+                return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                        || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET);
+            }
+        } catch (Throwable ignored) {
+        }
+        return true;
+    }
+
+    public static long computeTempCacheBytes(Context ctx) {
+        return dirSize(ctx.getCacheDir());
+    }
+
+    public static long clearTempCache(Context ctx) {
+        long before = computeTempCacheBytes(ctx);
+        deleteChildren(ctx.getCacheDir());
+        return before;
+    }
+
+    private static long dirSize(File f) {
+        if (f == null || !f.exists()) return 0L;
+        if (f.isFile()) return f.length();
+        long sum = 0L;
+        File[] children = f.listFiles();
+        if (children != null) {
+            for (File c : children) sum += dirSize(c);
+        }
+        return sum;
+    }
+
+    private static void deleteChildren(File dir) {
+        if (dir == null || !dir.exists()) return;
+        File[] children = dir.listFiles();
+        if (children == null) return;
+        for (File c : children) deleteRec(c);
+    }
+
+    private static void deleteRec(File f) {
+        if (f == null || !f.exists()) return;
+        if (f.isDirectory()) {
+            File[] children = f.listFiles();
+            if (children != null) {
+                for (File c : children) deleteRec(c);
+            }
+        }
+        try {
+            f.delete();
+        } catch (Throwable ignored) {
+        }
+    }
+}
