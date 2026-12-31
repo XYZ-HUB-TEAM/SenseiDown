@@ -281,6 +281,19 @@
                         android:textColor="@color/text_secondary"
                         android:textSize="11sp" />
                 </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/btnDismissClipboard"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_lib_action_ghost"
+                    android:clickable="true"
+                    android:contentDescription="Dismiss clipboard link"
+                    android:focusable="true"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_close"
+                    android:tint="@color/accent_steel" />
             </LinearLayout>
 
             <!-- Elevated Hero Input Card -->
@@ -997,6 +1010,24 @@
                     android:textStyle="bold" />
 
                 <TextView
+                    android:id="@+id/btnLibrarySelectToggle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_badge"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingStart="10dp"
+                    android:paddingTop="3.5dp"
+                    android:paddingEnd="10dp"
+                    android:paddingBottom="3.5dp"
+                    android:text="Select"
+                    android:textColor="@color/text_primary"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
                     android:id="@+id/tvDownloadCount"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -1009,6 +1040,90 @@
                     android:textColor="@color/accent_silver"
                     android:textSize="10sp"
                     android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Bulk Multi-Select Action Bar -->
+            <LinearLayout
+                android:id="@+id/bulkActionBar"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_lib_card_selected"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingEnd="8dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/tvBulkCount"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="0 selected"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnBulkAll"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_lib_action_ghost"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="All"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnBulkShare"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_btn_secondary"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="Share"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnBulkDelete"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_btn_danger"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="Delete"
+                    android:textColor="@color/status_danger"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/btnBulkDone"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:background="@drawable/bg_lib_action_ghost"
+                    android:clickable="true"
+                    android:contentDescription="Exit selection"
+                    android:focusable="true"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_close"
+                    android:tint="@color/accent_silver" />
             </LinearLayout>
 
             <!-- Library Search + Filter / Sort Controls -->
@@ -1996,7 +2111,7 @@
                 android:layout_marginTop="13dp"
                 android:fontFamily="monospace"
                 android:letterSpacing="0.22"
-                android:text="INITIALIZING · v9.9"
+                android:text="INITIALIZING · v10.2"
                 android:textColor="#71717A"
                 android:textSize="8.5sp"
                 android:textStyle="bold" />

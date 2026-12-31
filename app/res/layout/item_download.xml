@@ -101,6 +101,21 @@
                 android:textSize="8.5sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
+
+            <!-- Multi-Select Checkmark Badge (top-left) -->
+            <ImageView
+                android:id="@+id/ivItemSelectCheck"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="top|start"
+                android:layout_marginStart="6dp"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_select_check_off"
+                android:contentDescription="Select"
+                android:padding="4dp"
+                android:src="@drawable/ic_check"
+                android:tint="#000000"
+                android:visibility="gone" />
         </FrameLayout>
 
         <!-- Title + Badges + File Info -->

@@ -543,6 +543,22 @@
                         android:textColor="@color/accent_silver"
                         android:textSize="9.5sp"
                         android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/btnExtractFrame"
+                        android:layout_width="wrap_content"
+                        android:layout_height="24dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_studio_badge"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp"
+                        android:text="Frame PNG"
+                        android:textColor="@color/white"
+                        android:textSize="9.5sp"
+                        android:textStyle="bold" />
                 </LinearLayout>
             </FrameLayout>
 

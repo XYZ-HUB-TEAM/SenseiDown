@@ -89,9 +89,20 @@ public class UrlUtils {
             String host = uri.getHost();
             String path = uri.getPath();
             if (host == null || path == null) return false;
-            host = host.toLowerCase(Locale.US);
-            if (host.contains("youtube.com") && path.toLowerCase(Locale.US).startsWith("/playlist")) {
+            String lowHost = host.toLowerCase(Locale.US);
+            String lowPath = path.toLowerCase(Locale.US);
+            if (lowHost.contains("youtube.com") && lowPath.startsWith("/playlist")) {
                 return extractYouTubePlaylistId(url) != null;
+            }
+            if (lowHost.contains("soundcloud.com") && lowPath.contains("/sets/")) {
+                return true;
+            }
+            if ((lowHost.contains("youtube.com") || lowHost.contains("youtube-nocookie.com"))
+                    && !lowPath.startsWith("/watch")
+                    && !lowPath.startsWith("/shorts/")
+                    && !lowPath.startsWith("/live/")
+                    && (lowPath.startsWith("/@") || lowPath.startsWith("/channel/") || lowPath.startsWith("/c/") || lowPath.startsWith("/user/"))) {
+                return true;
             }
         } catch (Exception ignored) {
         }

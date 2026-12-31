@@ -4,6 +4,8 @@ import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ComponentName;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Insets;
 import android.os.Build;
@@ -37,8 +39,10 @@ public class SettingsActivity extends Activity {
     private TextView tvSavePathPreview;
     private TextView chipDownload, chipMovies, chipMusic;
     private TextView chip128, chip192, chip320;
-    private Switch swWifiOnly, swAutoPaste, swShowSplash, swSnowBg;
+    private Switch swWifiOnly, swAutoPaste, swShowSplash, swSnowBg, swHaptics, swUiSounds;
     private TextView tvLibraryStorage, tvCacheStorage;
+    private View iconSlotDefault, iconSlotSilver, iconSlotCrimson, iconSlotCyan;
+    private TextView tvIconDefault, tvIconSilver, tvIconCrimson, tvIconCyan;
     private View updateCardFrame, updateScanBeam, updateStatusDot, updateIconGlow;
     private ImageView ivAppUpdateIcon;
     private TextView tvAboutVersion, tvAppUpdateSub, tvAppUpdateBadge, tvAppUpdateMeta, btnCheckUpdatePill;
@@ -172,8 +176,18 @@ public class SettingsActivity extends Activity {
         swAutoPaste = findViewById(R.id.swAutoPaste);
         swShowSplash = findViewById(R.id.swShowSplash);
         swSnowBg = findViewById(R.id.swSnowBg);
+        swHaptics = findViewById(R.id.swHaptics);
+        swUiSounds = findViewById(R.id.swUiSounds);
         tvLibraryStorage = findViewById(R.id.tvLibraryStorage);
         tvCacheStorage = findViewById(R.id.tvCacheStorage);
+        iconSlotDefault = findViewById(R.id.iconSlotDefault);
+        iconSlotSilver = findViewById(R.id.iconSlotSilver);
+        iconSlotCrimson = findViewById(R.id.iconSlotCrimson);
+        iconSlotCyan = findViewById(R.id.iconSlotCyan);
+        tvIconDefault = findViewById(R.id.tvIconDefault);
+        tvIconSilver = findViewById(R.id.tvIconSilver);
+        tvIconCrimson = findViewById(R.id.tvIconCrimson);
+        tvIconCyan = findViewById(R.id.tvIconCyan);
         tvAboutVersion = findViewById(R.id.tvAboutVersion);
         updateCardFrame = findViewById(R.id.updateCardFrame);
         updateScanBeam = findViewById(R.id.updateScanBeam);
@@ -197,6 +211,8 @@ public class SettingsActivity extends Activity {
         styleMonochromeSwitch(swAutoPaste);
         styleMonochromeSwitch(swShowSplash);
         styleMonochromeSwitch(swSnowBg);
+        styleMonochromeSwitch(swHaptics);
+        styleMonochromeSwitch(swUiSounds);
     }
 
     private void styleMonochromeSwitch(Switch sw) {
@@ -213,10 +229,13 @@ public class SettingsActivity extends Activity {
     private void loadState() {
         updateFolderChips(AppSettings.getSaveFolder(this));
         updateBitrateChips(AppSettings.getMp3Bitrate(this));
+        updateAppIconUI(AppSettings.getAppIcon(this));
         swWifiOnly.setChecked(AppSettings.isWifiOnly(this));
         swAutoPaste.setChecked(AppSettings.isAutoPaste(this));
         swShowSplash.setChecked(!AppSettings.isSkipSplash(this));
         swSnowBg.setChecked(AppSettings.isSnowEnabled(this));
+        swHaptics.setChecked(AppSettings.isHapticsEnabled(this));
+        swUiSounds.setChecked(AppSettings.isUiSoundsEnabled(this));
     }
 
     private void wireEvents() {
@@ -230,6 +249,13 @@ public class SettingsActivity extends Activity {
         chip192.setOnClickListener(v -> selectBitrate(192));
         chip320.setOnClickListener(v -> selectBitrate(320));
 
+        if (iconSlotDefault != null) {
+            iconSlotDefault.setOnClickListener(v -> selectAppIcon("default"));
+            iconSlotSilver.setOnClickListener(v -> selectAppIcon("silver"));
+            iconSlotCrimson.setOnClickListener(v -> selectAppIcon("crimson"));
+            iconSlotCyan.setOnClickListener(v -> selectAppIcon("cyan"));
+        }
+
         swWifiOnly.setOnCheckedChangeListener((b, checked) -> AppSettings.setWifiOnly(this, checked));
         swAutoPaste.setOnCheckedChangeListener((b, checked) -> AppSettings.setAutoPaste(this, checked));
         swShowSplash.setOnCheckedChangeListener((b, checked) -> AppSettings.setSkipSplash(this, !checked));
@@ -237,11 +263,21 @@ public class SettingsActivity extends Activity {
             AppSettings.setSnowEnabled(this, checked);
             updateSnowState(checked);
         });
+        swHaptics.setOnCheckedChangeListener((b, checked) -> {
+            AppSettings.setHapticsEnabled(this, checked);
+            if (checked) UiFeedback.snap(b);
+        });
+        swUiSounds.setOnCheckedChangeListener((b, checked) -> {
+            AppSettings.setUiSoundsEnabled(this, checked);
+            if (checked) UiFeedback.success(this);
+        });
 
         findViewById(R.id.rowWifiOnly).setOnClickListener(v -> swWifiOnly.setChecked(!swWifiOnly.isChecked()));
         findViewById(R.id.rowAutoPaste).setOnClickListener(v -> swAutoPaste.setChecked(!swAutoPaste.isChecked()));
         findViewById(R.id.rowSplashAnim).setOnClickListener(v -> swShowSplash.setChecked(!swShowSplash.isChecked()));
         findViewById(R.id.rowSnowBg).setOnClickListener(v -> swSnowBg.setChecked(!swSnowBg.isChecked()));
+        findViewById(R.id.rowHaptics).setOnClickListener(v -> swHaptics.setChecked(!swHaptics.isChecked()));
+        findViewById(R.id.rowUiSounds).setOnClickListener(v -> swUiSounds.setChecked(!swUiSounds.isChecked()));
 
         findViewById(R.id.btnClearCache).setOnClickListener(v -> {
             ioPool.execute(() -> {
@@ -559,6 +595,7 @@ public class SettingsActivity extends Activity {
     private void selectFolder(String folder) {
         AppSettings.setSaveFolder(this, folder);
         updateFolderChips(folder);
+        UiFeedback.tap(tvSavePathPreview);
     }
 
     private void updateFolderChips(String folder) {
@@ -571,6 +608,56 @@ public class SettingsActivity extends Activity {
     private void selectBitrate(int kbps) {
         AppSettings.setMp3Bitrate(this, kbps);
         updateBitrateChips(kbps);
+        UiFeedback.tap(chip192);
+    }
+
+    private void selectAppIcon(String key) {
+        String current = AppSettings.getAppIcon(this);
+        if (key.equals(current)) return;
+        UiFeedback.snap(iconSlotDefault);
+        AppSettings.setAppIcon(this, key);
+        updateAppIconUI(key);
+
+        String pkg = getPackageName();
+        String[] keys = {"default", "silver", "crimson", "cyan"};
+        String[] aliases = {".LauncherDefault", ".LauncherSilver", ".LauncherCrimson", ".LauncherCyan"};
+        PackageManager pm = getPackageManager();
+        // Enable the new launcher alias FIRST, then disable all others cleanly
+        for (int i = 0; i < keys.length; i++) {
+            if (keys[i].equals(key)) {
+                pm.setComponentEnabledSetting(
+                        new ComponentName(pkg, pkg + aliases[i]),
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                        PackageManager.DONT_KILL_APP
+                );
+            }
+        }
+        for (int i = 0; i < keys.length; i++) {
+            if (!keys[i].equals(key)) {
+                pm.setComponentEnabledSetting(
+                        new ComponentName(pkg, pkg + aliases[i]),
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        PackageManager.DONT_KILL_APP
+                );
+            }
+        }
+        String label = "default".equals(key) ? "Obsidian"
+                : "silver".equals(key) ? "Silver"
+                : "crimson".equals(key) ? "Crimson" : "Cyan";
+        toast("App icon set to " + label + " (launcher updates shortly)");
+    }
+
+    private void updateAppIconUI(String activeKey) {
+        if (iconSlotDefault == null) return;
+        styleIconSlot(iconSlotDefault, tvIconDefault, "default".equals(activeKey));
+        styleIconSlot(iconSlotSilver, tvIconSilver, "silver".equals(activeKey));
+        styleIconSlot(iconSlotCrimson, tvIconCrimson, "crimson".equals(activeKey));
+        styleIconSlot(iconSlotCyan, tvIconCyan, "cyan".equals(activeKey));
+    }
+
+    private void styleIconSlot(View slot, TextView label, boolean active) {
+        slot.setBackgroundResource(active ? R.drawable.bg_icon_slot_active : R.drawable.bg_icon_slot_idle);
+        label.setTextColor(getColor(active ? R.color.text_primary : R.color.text_secondary));
     }
 
     private void updateBitrateChips(int kbps) {

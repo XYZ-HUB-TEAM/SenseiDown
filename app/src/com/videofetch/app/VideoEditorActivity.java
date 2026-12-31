@@ -493,6 +493,21 @@ public class VideoEditorActivity extends Activity {
         });
 
         findViewById(R.id.previewFrame).setOnClickListener(v -> togglePreviewPlayback());
+        View btnExtractFrame = findViewById(R.id.btnExtractFrame);
+        if (btnExtractFrame != null) {
+            btnExtractFrame.setOnClickListener(v -> {
+                if (selectedSpecs == null) return;
+                long posMs = 0L;
+                try {
+                    if (videoPrepared) posMs = videoView.getCurrentPosition();
+                    if (videoView.isPlaying()) {
+                        videoView.pause();
+                        ivPlayBtn.setVisibility(View.VISIBLE);
+                    }
+                } catch (Throwable ignored) {}
+                FrameExtractorDialog.show(this, selectedSpecs, posMs, null);
+            });
+        }
         btnShowOrig.setOnClickListener(v -> switchStageSource(false));
         btnShowPrev.setOnClickListener(v -> switchStageSource(true));
 

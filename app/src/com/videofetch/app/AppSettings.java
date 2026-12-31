@@ -19,6 +19,9 @@ public class AppSettings {
     private static final String KEY_SNOW_BG = "snow_bg";
     private static final String KEY_LAST_UPDATE_CHECK = "last_update_check_ms";
     private static final String KEY_DISMISSED_UPDATE_VER = "dismissed_update_ver";
+    private static final String KEY_APP_ICON = "app_icon_variant"; // default | silver | crimson | cyan
+    private static final String KEY_HAPTICS_ENABLED = "haptics_enabled";
+    private static final String KEY_UI_SOUNDS_ENABLED = "ui_sounds_enabled";
 
     private static SharedPreferences prefs(Context ctx) {
         return ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -99,6 +102,32 @@ public class AppSettings {
 
     public static void setDismissedUpdateVersion(Context ctx, String ver) {
         prefs(ctx).edit().putString(KEY_DISMISSED_UPDATE_VER, ver == null ? "" : ver).apply();
+    }
+
+    public static String getAppIcon(Context ctx) {
+        String v = prefs(ctx).getString(KEY_APP_ICON, "default");
+        if ("silver".equals(v) || "crimson".equals(v) || "cyan".equals(v)) return v;
+        return "default";
+    }
+
+    public static void setAppIcon(Context ctx, String key) {
+        prefs(ctx).edit().putString(KEY_APP_ICON, key == null ? "default" : key).apply();
+    }
+
+    public static boolean isHapticsEnabled(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_HAPTICS_ENABLED, true);
+    }
+
+    public static void setHapticsEnabled(Context ctx, boolean val) {
+        prefs(ctx).edit().putBoolean(KEY_HAPTICS_ENABLED, val).apply();
+    }
+
+    public static boolean isUiSoundsEnabled(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_UI_SOUNDS_ENABLED, true);
+    }
+
+    public static void setUiSoundsEnabled(Context ctx, boolean val) {
+        prefs(ctx).edit().putBoolean(KEY_UI_SOUNDS_ENABLED, val).apply();
     }
 
     public static boolean isOnWifiOrEthernet(Context ctx) {

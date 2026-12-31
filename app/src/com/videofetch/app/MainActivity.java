@@ -143,7 +143,14 @@ public class MainActivity extends Activity implements DownloadService.Listener {
     private EditText etUrl;
     private ImageView btnClear;
     private View clipboardBanner;
+    private View btnDismissClipboard;
     private TextView tvClipboardPreview;
+    private String dismissedClipboardUrl = null;
+    private View btnLibrarySelectToggle, bulkActionBar, btnBulkAll, btnBulkShare, btnBulkDelete, btnBulkDone;
+    private TextView tvBulkCount;
+    private boolean multiSelectMode = false;
+    private final java.util.Set<String> selectedItemIds = new java.util.LinkedHashSet<>();
+    private List<DownloadItem> lastRenderedLibraryItems = new ArrayList<>();
     private View btnUpdateEngine;
     private View btnSettings;
     private View btnDownload;
@@ -300,6 +307,10 @@ public class MainActivity extends Activity implements DownloadService.Listener {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        if (multiSelectMode) {
+            exitMultiSelect();
+            return;
+        }
         if (activeMainTab == 1) {
             switchMainTab(0, true);
             return;
@@ -458,7 +469,15 @@ public class MainActivity extends Activity implements DownloadService.Listener {
         etUrl = findViewById(R.id.etUrl);
         btnClear = findViewById(R.id.btnClear);
         clipboardBanner = findViewById(R.id.clipboardBanner);
+        btnDismissClipboard = findViewById(R.id.btnDismissClipboard);
         tvClipboardPreview = findViewById(R.id.tvClipboardPreview);
+        btnLibrarySelectToggle = findViewById(R.id.btnLibrarySelectToggle);
+        bulkActionBar = findViewById(R.id.bulkActionBar);
+        tvBulkCount = findViewById(R.id.tvBulkCount);
+        btnBulkAll = findViewById(R.id.btnBulkAll);
+        btnBulkShare = findViewById(R.id.btnBulkShare);
+        btnBulkDelete = findViewById(R.id.btnBulkDelete);
+        btnBulkDone = findViewById(R.id.btnBulkDone);
         btnUpdateEngine = findViewById(R.id.btnUpdateEngine);
         btnSettings = findViewById(R.id.btnSettings);
         btnDownload = findViewById(R.id.btnDownload);
@@ -673,7 +692,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
         bar.start();
 
         // Minimal status captions across the 5-second pure-cinema splash
-        splashFooter.setText("INITIALIZING · v9.9");
+        splashFooter.setText("INITIALIZING · v10.2");
         scheduleSplashStep(1400, () -> setSplashCaption("TURBO DOWNLOADER"));
         scheduleSplashStep(2850, () -> setSplashCaption("VIDEO STUDIO"));
         scheduleSplashStep(4150, () -> setSplashCaption("READY"));
@@ -1529,6 +1548,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
 
         clipboardBanner.setOnClickListener(v -> {
             if (detectedClipboardUrl != null) {
+                UiFeedback.tap(v);
                 if (pendingDebounceScan != null) {
                     mainHandler.removeCallbacks(pendingDebounceScan);
                     pendingDebounceScan = null;
@@ -1543,6 +1563,23 @@ public class MainActivity extends Activity implements DownloadService.Listener {
                 }
             }
         });
+        if (btnDismissClipboard != null) {
+            btnDismissClipboard.setOnClickListener(v -> {
+                dismissedClipboardUrl = detectedClipboardUrl;
+                animateLayoutChange();
+                clipboardBanner.setVisibility(View.GONE);
+            });
+        }
+        if (btnLibrarySelectToggle != null) {
+            btnLibrarySelectToggle.setOnClickListener(v -> {
+                if (multiSelectMode) exitMultiSelect();
+                else enterMultiSelect(null);
+            });
+        }
+        if (btnBulkDone != null) btnBulkDone.setOnClickListener(v -> exitMultiSelect());
+        if (btnBulkAll != null) btnBulkAll.setOnClickListener(v -> toggleSelectAllVisible());
+        if (btnBulkShare != null) btnBulkShare.setOnClickListener(v -> shareSelectedItems());
+        if (btnBulkDelete != null) btnBulkDelete.setOnClickListener(v -> confirmDeleteSelected());
 
         btnDownload.setOnClickListener(v -> startDownloadFromInput());
         btnPreview.setOnClickListener(v -> {
@@ -1567,17 +1604,28 @@ public class MainActivity extends Activity implements DownloadService.Listener {
 
     private void updatePlaylistBanner(String url) {
         String listId = UrlUtils.extractYouTubePlaylistId(url);
-        if (listId == null) {
+        boolean isCollection = UrlUtils.isPurePlaylistUrl(url);
+        if (listId == null && !isCollection) {
             hidePlaylistBanner();
             return;
         }
-        detectedPlaylistUrl = UrlUtils.isPurePlaylistUrl(url)
-                ? url
-                : "https://www.youtube.com/playlist?list=" + listId;
-        tvPlaylistBannerTitle.setText(UrlUtils.isPurePlaylistUrl(url)
-                ? "YouTube playlist ready"
-                : "Part of a YouTube playlist");
-        tvPlaylistBannerSub.setText("Pick videos & queue in one tap");
+        if (listId != null) {
+            detectedPlaylistUrl = isCollection
+                    ? url
+                    : "https://www.youtube.com/playlist?list=" + listId;
+            tvPlaylistBannerTitle.setText(isCollection
+                    ? "YouTube playlist ready"
+                    : "Part of a YouTube playlist");
+        } else {
+            detectedPlaylistUrl = url;
+            String low = url.toLowerCase(Locale.US);
+            if (low.contains("soundcloud.com")) {
+                tvPlaylistBannerTitle.setText("SoundCloud set ready");
+            } else {
+                tvPlaylistBannerTitle.setText("YouTube channel ready");
+            }
+        }
+        tvPlaylistBannerSub.setText("Pick items & queue in one tap");
         if (playlistBanner.getVisibility() != View.VISIBLE) {
             animateLayoutChange();
             playlistBanner.setVisibility(View.VISIBLE);
@@ -1647,6 +1695,10 @@ public class MainActivity extends Activity implements DownloadService.Listener {
             String url = UrlUtils.extractUrl(cs.toString());
             String current = etUrl.getText().toString().trim();
             if (url != null && !url.equals(current)) {
+                if (url.equals(dismissedClipboardUrl)) {
+                    clipboardBanner.setVisibility(View.GONE);
+                    return;
+                }
                 if (current.isEmpty() && AppSettings.isAutoPaste(this) && !url.equals(lastAutoPastedUrl)) {
                     lastAutoPastedUrl = url;
                     etUrl.setText(url);
@@ -2225,6 +2277,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
                     tvPreviewMeta.setText(meta.length() > 0 ? meta.toString() : "Ready to download");
 
                     populateRealFormats(scan.formats, scan.scannedReal);
+                    UiFeedback.success(MainActivity.this);
                 });
 
                 if (ivPreviewThumb.getDrawable() == null && scan.thumbnailUrl != null && !scan.thumbnailUrl.isEmpty()) {
@@ -2421,6 +2474,11 @@ public class MainActivity extends Activity implements DownloadService.Listener {
         refreshStudioPicker(allItems);
 
         if (allItems.isEmpty()) {
+            multiSelectMode = false;
+            selectedItemIds.clear();
+            lastRenderedLibraryItems.clear();
+            if (btnLibrarySelectToggle != null) btnLibrarySelectToggle.setVisibility(View.GONE);
+            if (bulkActionBar != null) bulkActionBar.setVisibility(View.GONE);
             libraryControls.setVisibility(View.GONE);
             emptyDownloadsView.setVisibility(View.VISIBLE);
             tvEmptyTitle.setText(R.string.empty_downloads_title);
@@ -2431,6 +2489,16 @@ public class MainActivity extends Activity implements DownloadService.Listener {
             tvDownloadCount.setText(AppSettings.getSaveFolderDisplay(this));
             return;
         }
+        java.util.Set<String> validIds = new java.util.HashSet<>();
+        for (DownloadItem it : allItems) validIds.add(it.id);
+        selectedItemIds.retainAll(validIds);
+        if (btnLibrarySelectToggle != null) {
+            btnLibrarySelectToggle.setVisibility(View.VISIBLE);
+            if (btnLibrarySelectToggle instanceof TextView) {
+                ((TextView) btnLibrarySelectToggle).setText(multiSelectMode ? "Done" : "Select");
+            }
+        }
+        updateBulkBarUi();
 
         int vidCount = 0, audCount = 0;
         long totalBytes = 0L;
@@ -2475,6 +2543,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
         }
 
         if (filtered.isEmpty()) {
+            lastRenderedLibraryItems.clear();
             emptyDownloadsView.setVisibility(View.VISIBLE);
             tvEmptyTitle.setText("No matches found");
             tvEmptySub.setText("Try a different filter or search keyword.");
@@ -2482,6 +2551,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
             btnClearFilter.setVisibility(View.VISIBLE);
             return;
         }
+        lastRenderedLibraryItems = new ArrayList<>(filtered);
         emptyDownloadsView.setVisibility(View.GONE);
 
         LayoutInflater inflater = LayoutInflater.from(this);
@@ -2567,19 +2637,42 @@ public class MainActivity extends Activity implements DownloadService.Listener {
             View btnShare = row.findViewById(R.id.btnItemShare);
             View btnMore = row.findViewById(R.id.btnItemMore);
             View btnDelete = row.findViewById(R.id.btnItemDelete);
+            ImageView ivCheck = row.findViewById(R.id.ivItemSelectCheck);
+
+            boolean isSelected = multiSelectMode && selectedItemIds.contains(item.id);
+            row.setBackgroundResource(isSelected ? R.drawable.bg_lib_card_selected : R.drawable.bg_lib_card);
+            if (ivCheck != null) {
+                ivCheck.setVisibility(multiSelectMode ? View.VISIBLE : View.GONE);
+                ivCheck.setBackgroundResource(isSelected ? R.drawable.bg_select_check_on : R.drawable.bg_select_check_off);
+                ivCheck.setColorFilter(isSelected ? 0xFF000000 : 0x00000000);
+            }
 
             for (View b : new View[]{btnPlay, btnShare, btnMore, btnDelete, thumbContainer}) {
                 applyPressSpring(b);
             }
 
-            row.setOnClickListener(v -> openItem(item, row));
-            thumbContainer.setOnClickListener(v -> openItem(item, thumbContainer));
-            btnPlay.setOnClickListener(v -> openItem(item, btnPlay));
+            row.setOnClickListener(v -> {
+                if (multiSelectMode) toggleSelectItem(item, row, ivCheck);
+                else openItem(item, row);
+            });
+            thumbContainer.setOnClickListener(v -> {
+                if (multiSelectMode) toggleSelectItem(item, row, ivCheck);
+                else openItem(item, thumbContainer);
+            });
+            btnPlay.setOnClickListener(v -> {
+                if (multiSelectMode) toggleSelectItem(item, row, ivCheck);
+                else openItem(item, btnPlay);
+            });
             btnShare.setOnClickListener(v -> shareItem(item));
             btnMore.setOnClickListener(v -> showItemOptions(item, row));
             btnDelete.setOnClickListener(v -> confirmDelete(item, row));
             row.setOnLongClickListener(v -> {
-                showItemOptions(item, row);
+                if (!multiSelectMode) {
+                    v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                    enterMultiSelect(item);
+                } else {
+                    toggleSelectItem(item, row, ivCheck);
+                }
                 return true;
             });
 
@@ -2975,6 +3068,139 @@ public class MainActivity extends Activity implements DownloadService.Listener {
         toast("Deleted");
     }
 
+    private void enterMultiSelect(DownloadItem firstItem) {
+        UiFeedback.snap(downloadsContainer);
+        multiSelectMode = true;
+        selectedItemIds.clear();
+        if (firstItem != null && firstItem.id != null) {
+            selectedItemIds.add(firstItem.id);
+        }
+        animateLayoutChange();
+        refreshDownloadsList(false);
+    }
+
+    private void exitMultiSelect() {
+        multiSelectMode = false;
+        selectedItemIds.clear();
+        animateLayoutChange();
+        refreshDownloadsList(false);
+    }
+
+    private void toggleSelectItem(DownloadItem item, View row, ImageView ivCheck) {
+        if (item == null || item.id == null) return;
+        UiFeedback.tap(row);
+        boolean nowSel;
+        if (selectedItemIds.contains(item.id)) {
+            selectedItemIds.remove(item.id);
+            nowSel = false;
+        } else {
+            selectedItemIds.add(item.id);
+            nowSel = true;
+        }
+        row.setBackgroundResource(nowSel ? R.drawable.bg_lib_card_selected : R.drawable.bg_lib_card);
+        if (ivCheck != null) {
+            ivCheck.setBackgroundResource(nowSel ? R.drawable.bg_select_check_on : R.drawable.bg_select_check_off);
+            ivCheck.setColorFilter(nowSel ? 0xFF000000 : 0x00000000);
+        }
+        updateBulkBarUi();
+    }
+
+    private void toggleSelectAllVisible() {
+        boolean allVisibleSelected = !lastRenderedLibraryItems.isEmpty();
+        for (DownloadItem it : lastRenderedLibraryItems) {
+            if (!selectedItemIds.contains(it.id)) {
+                allVisibleSelected = false;
+                break;
+            }
+        }
+        if (allVisibleSelected) {
+            selectedItemIds.clear();
+        } else {
+            for (DownloadItem it : lastRenderedLibraryItems) {
+                selectedItemIds.add(it.id);
+            }
+        }
+        refreshDownloadsList(false);
+    }
+
+    private void updateBulkBarUi() {
+        if (bulkActionBar == null) return;
+        bulkActionBar.setVisibility(multiSelectMode ? View.VISIBLE : View.GONE);
+        int n = selectedItemIds.size();
+        if (tvBulkCount != null) tvBulkCount.setText(n + " selected");
+        if (btnBulkShare != null) btnBulkShare.setAlpha(n > 0 ? 1f : 0.4f);
+        if (btnBulkDelete != null) btnBulkDelete.setAlpha(n > 0 ? 1f : 0.4f);
+        if (btnBulkAll instanceof TextView) {
+            boolean allSel = !lastRenderedLibraryItems.isEmpty();
+            for (DownloadItem it : lastRenderedLibraryItems) {
+                if (!selectedItemIds.contains(it.id)) {
+                    allSel = false;
+                    break;
+                }
+            }
+            ((TextView) btnBulkAll).setText(allSel ? "None" : "All");
+        }
+    }
+
+    private List<DownloadItem> getSelectedItems() {
+        List<DownloadItem> all = HistoryStore.loadAll(this);
+        List<DownloadItem> out = new ArrayList<>();
+        for (DownloadItem it : all) {
+            if (selectedItemIds.contains(it.id)) out.add(it);
+        }
+        return out;
+    }
+
+    private void shareSelectedItems() {
+        List<DownloadItem> sel = getSelectedItems();
+        if (sel.isEmpty()) {
+            toast("Select at least one file");
+            return;
+        }
+        if (sel.size() == 1) {
+            shareItem(sel.get(0));
+            return;
+        }
+        try {
+            ArrayList<Uri> uris = new ArrayList<>();
+            for (DownloadItem it : sel) {
+                if (it.contentUri != null) uris.add(Uri.parse(it.contentUri));
+            }
+            Intent share = new Intent(Intent.ACTION_SEND_MULTIPLE);
+            share.setType("*/*");
+            share.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(share, "Share " + uris.size() + " files"));
+        } catch (Exception e) {
+            toast("Unable to share selected files");
+        }
+    }
+
+    private void confirmDeleteSelected() {
+        List<DownloadItem> sel = getSelectedItems();
+        if (sel.isEmpty()) {
+            toast("Select at least one file");
+            return;
+        }
+        new AlertDialog.Builder(this, R.style.ObsidianDialog)
+                .setTitle("Delete " + sel.size() + (sel.size() == 1 ? " file?" : " files?"))
+                .setMessage("This removes the selected files permanently from your phone.")
+                .setPositiveButton("Delete", (d, w) -> {
+                    for (DownloadItem it : sel) {
+                        MediaSaver.deleteSavedItem(this, it);
+                        ThumbCache.evict(it.id);
+                        HistoryStore.removeById(this, it.id);
+                    }
+                    multiSelectMode = false;
+                    selectedItemIds.clear();
+                    animateLayoutChange();
+                    refreshDownloadsList(false);
+                    toast("Deleted " + sel.size() + (sel.size() == 1 ? " file" : " files"));
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
     private void animateProgressTo(int targetPct) {
         if (activeProgressBar == null) return;
         int scaled = Math.max(0, Math.min(1000, targetPct * 10));
@@ -3222,6 +3448,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
 
     @Override
     public void onDownloadComplete(DownloadItem item) {
+        UiFeedback.success(this);
         refreshDownloadsList(true);
         if (mainSnowBg != null && AppSettings.isSnowEnabled(this)) {
             mainSnowBg.triggerDownloadCompleteGlow();
@@ -3272,6 +3499,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
 
     private void switchMainTab(int target, boolean animated) {
         if (target == activeMainTab) return;
+        if (animated) UiFeedback.tap(modeSwitchBar);
         activeMainTab = target;
         syncTabClickStates();
         hideKeyboard();
@@ -3556,6 +3784,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
 
     private void switchStudioSubTab(int target, boolean animated) {
         if (target == activeStudioSubTab) return;
+        if (animated) UiFeedback.tap(studioSubSwitchBar);
         activeStudioSubTab = target;
         syncTabClickStates();
         float end = target == 1 ? 1f : 0f;

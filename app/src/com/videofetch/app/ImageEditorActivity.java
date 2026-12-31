@@ -47,7 +47,8 @@ public class ImageEditorActivity extends Activity {
 
     private SnowBackgroundView imageSnowBg;
     private ImageView ivPreview, btnUndo;
-    private TextView tvSub, tvDimBadge, tvStageHint, btnCompare, btnReset, btnExport;
+    private CompareWipeView compareWipeView;
+    private TextView tvSub, tvDimBadge, tvStageHint, btnWipe, btnCompare, btnReset, btnExport;
     private TextView tvAdjustName, tvAdjustVal, tvFilterStrengthVal, tvBlurVal, tvVignetteVal;
     private TextView tvSharpenVal, tvDenoiseVal, tvExportQualityVal, tvExportEstimate;
     private TextView btnMangaOff, btnMangaHalftone, btnMangaInk, btnMangaPrint;
@@ -80,6 +81,9 @@ public class ImageEditorActivity extends Activity {
     private ImageStudioEngine.EditParams preDragSnapshot = null;
 
     private Bitmap currentRendered;
+    private Bitmap beforeBaseline;
+    private String lastGeomKey = "";
+    private boolean wipeMode = false;
     private int activeTab = 0;
     private int activeAdjustIdx = 0;
     private int activeMangaParam = 0; // 0=Dot Size, 1=Ink Weight, 2=Threshold
@@ -126,8 +130,10 @@ public class ImageEditorActivity extends Activity {
         imageSnowBg = findViewById(R.id.imageSnowBg);
         imgStage = findViewById(R.id.imgStage);
         ivPreview = findViewById(R.id.ivImgPreview);
+        compareWipeView = findViewById(R.id.imgCompareWipe);
         btnUndo = findViewById(R.id.btnImgUndo);
         btnReset = findViewById(R.id.btnImgReset);
+        btnWipe = findViewById(R.id.btnImgWipe);
         btnCompare = findViewById(R.id.btnImgCompare);
         btnExport = findViewById(R.id.btnImgExport);
         tvSub = findViewById(R.id.tvImgSub);
@@ -347,21 +353,61 @@ public class ImageEditorActivity extends Activity {
         }
         syncToolTabStates();
 
+        // Toggle live interactive Before / After wipe slider
+        if (btnWipe != null) {
+            btnWipe.setOnClickListener(v -> {
+                if (source == null || source.preview == null) return;
+                wipeMode = !wipeMode;
+                if (wipeMode) {
+                    comparingOriginal = false;
+                    btnWipe.setBackgroundResource(R.drawable.bg_chip_active);
+                    btnWipe.setTextColor(getColor(R.color.chip_active_text));
+                    btnWipe.setText("⇄ Wipe On");
+                    ivPreview.setVisibility(View.INVISIBLE);
+                    if (compareWipeView != null) {
+                        compareWipeView.resetSplit();
+                        compareWipeView.setTransform(zoomScale, panX, panY);
+                        compareWipeView.setVisibility(View.VISIBLE);
+                    }
+                    if (tvStageHint != null) {
+                        tvStageHint.setText("Drag divider to compare Before / After");
+                        tvStageHint.setVisibility(View.VISIBLE);
+                    }
+                    scheduleRender(true);
+                } else {
+                    btnWipe.setBackgroundResource(R.drawable.bg_duration_pill);
+                    btnWipe.setTextColor(getColor(R.color.text_primary));
+                    btnWipe.setText("⇄ Wipe");
+                    if (compareWipeView != null) compareWipeView.setVisibility(View.GONE);
+                    ivPreview.setVisibility(View.VISIBLE);
+                    if (currentRendered != null && !currentRendered.isRecycled()) {
+                        ivPreview.setImageBitmap(currentRendered);
+                    }
+                    updateReadouts();
+                }
+            });
+        }
+
         // Hold to compare original vs edited
         btnCompare.setOnTouchListener((v, ev) -> {
             if (source == null || source.preview == null) return true;
             if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 comparingOriginal = true;
+                if (wipeMode && compareWipeView != null) compareWipeView.setVisibility(View.GONE);
+                ivPreview.setVisibility(View.VISIBLE);
                 ivPreview.setImageBitmap(source.preview);
-                btnCompare.setText("Showing: Original");
+                btnCompare.setText("Original");
                 btnCompare.setTextColor(getColor(R.color.accent_white));
                 return true;
             } else if (ev.getActionMasked() == MotionEvent.ACTION_UP || ev.getActionMasked() == MotionEvent.ACTION_CANCEL) {
                 comparingOriginal = false;
-                if (currentRendered != null && !currentRendered.isRecycled()) {
+                if (wipeMode && compareWipeView != null) {
+                    ivPreview.setVisibility(View.INVISIBLE);
+                    compareWipeView.setVisibility(View.VISIBLE);
+                } else if (currentRendered != null && !currentRendered.isRecycled()) {
                     ivPreview.setImageBitmap(currentRendered);
                 }
-                btnCompare.setText("Hold: Original");
+                btnCompare.setText("Hold");
                 btnCompare.setTextColor(getColor(R.color.text_primary));
                 return true;
             }
@@ -636,6 +682,9 @@ public class ImageEditorActivity extends Activity {
         ivPreview.setScaleY(zoomScale);
         ivPreview.setTranslationX(panX);
         ivPreview.setTranslationY(panY);
+        if (compareWipeView != null) {
+            compareWipeView.setTransform(zoomScale, panX, panY);
+        }
     }
 
     private void applyZoomTransformAnimated() {
@@ -699,17 +748,54 @@ public class ImageEditorActivity extends Activity {
         pendingRender = () -> renderPool.execute(() -> {
             if (gen != renderGen.get()) return;
             Bitmap rendered = ImageStudioEngine.renderPreview(source.preview, snap);
+            Bitmap baseForWipe = null;
+            Bitmap oldBaseToRecycle = null;
+            if (wipeMode) {
+                String geomKey = snap.rotationDeg + "_" + snap.flipH + "_" + snap.flipV + "_" + snap.aspectRatio.name();
+                if (beforeBaseline != null && !beforeBaseline.isRecycled() && geomKey.equals(lastGeomKey)) {
+                    baseForWipe = beforeBaseline;
+                } else {
+                    boolean identity = (snap.rotationDeg == 0 && !snap.flipH && !snap.flipV
+                            && snap.aspectRatio == ImageStudioEngine.AspectRatio.FREE);
+                    Bitmap fresh = source.preview;
+                    if (!identity) {
+                        ImageStudioEngine.EditParams g = new ImageStudioEngine.EditParams();
+                        g.rotationDeg = snap.rotationDeg;
+                        g.flipH = snap.flipH;
+                        g.flipV = snap.flipV;
+                        g.aspectRatio = snap.aspectRatio;
+                        fresh = ImageStudioEngine.renderPreview(source.preview, g);
+                    }
+                    oldBaseToRecycle = beforeBaseline;
+                    baseForWipe = fresh;
+                    lastGeomKey = geomKey;
+                }
+            }
+            final Bitmap finalBase = baseForWipe;
+            final Bitmap finalOldBase = oldBaseToRecycle;
             mainHandler.post(() -> {
                 if (isFinishing() || isDestroyed() || gen != renderGen.get()) {
                     if (rendered != null && rendered != source.preview && !rendered.isRecycled()) {
                         rendered.recycle();
                     }
+                    if (finalBase != null && finalBase != beforeBaseline && finalBase != source.preview && !finalBase.isRecycled()) {
+                        finalBase.recycle();
+                    }
                     return;
                 }
                 Bitmap old = currentRendered;
                 currentRendered = rendered;
+                if (wipeMode && finalBase != null) {
+                    beforeBaseline = finalBase;
+                }
                 if (!comparingOriginal && rendered != null) {
                     ivPreview.setImageBitmap(rendered);
+                    if (wipeMode && compareWipeView != null) {
+                        compareWipeView.setBitmaps(finalBase != null ? finalBase : source.preview, rendered);
+                    }
+                }
+                if (finalOldBase != null && finalOldBase != finalBase && finalOldBase != source.preview && !finalOldBase.isRecycled()) {
+                    finalOldBase.recycle();
                 }
                 if (old != null && old != rendered && old != source.preview && !old.isRecycled()) {
                     old.recycle();
@@ -1366,6 +1452,9 @@ public class ImageEditorActivity extends Activity {
         exportPool.shutdownNow();
         if (currentRendered != null && (source == null || currentRendered != source.preview) && !currentRendered.isRecycled()) {
             currentRendered.recycle();
+        }
+        if (beforeBaseline != null && (source == null || beforeBaseline != source.preview) && !beforeBaseline.isRecycled()) {
+            beforeBaseline.recycle();
         }
         if (source != null) {
             if (source.preview != null && !source.preview.isRecycled()) source.preview.recycle();
