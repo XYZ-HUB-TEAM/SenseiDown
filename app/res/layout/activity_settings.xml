@@ -574,7 +574,7 @@
                         android:id="@+id/tvAboutVersion"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Sensei Down v9.6.1"
+                        android:text="Sensei Down v9.9.1"
                         android:textColor="@color/text_primary"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -677,7 +677,7 @@
                                 android:paddingTop="1.5dp"
                                 android:paddingEnd="6dp"
                                 android:paddingBottom="1.5dp"
-                                android:text="v9.6.1"
+                                android:text="v9.9.1"
                                 android:textColor="@color/accent_silver"
                                 android:textSize="9.5sp"
                                 android:textStyle="bold" />
@@ -737,6 +737,113 @@
                     android:focusable="false"
                     android:visibility="gone" />
             </FrameLayout>
+
+            <!-- Interactive 3D Feature Showcase Card -->
+            <LinearLayout
+                android:id="@+id/rowFeatureShowcase"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_update_card"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="15dp"
+                android:paddingTop="15dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="15dp">
+
+                <FrameLayout
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_update_icon_tile">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="Features"
+                        android:src="@drawable/ic_studio"
+                        android:tint="@color/accent_white" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="13dp"
+                    android:layout_marginEnd="10dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="-0.01"
+                            android:text="Features Tour"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="7dp"
+                            android:background="@drawable/bg_chip_active"
+                            android:fontFamily="monospace"
+                            android:paddingStart="6dp"
+                            android:paddingTop="1.5dp"
+                            android:paddingEnd="6dp"
+                            android:paddingBottom="1.5dp"
+                            android:text="3D"
+                            android:textColor="@color/chip_active_text"
+                            android:textSize="9sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="Watch all features &amp; real results 1 by 1"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11.5sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:fontFamily="monospace"
+                        android:maxLines="1"
+                        android:text="8 Chapters · Smooth GPU 3D + SFX"
+                        android:textColor="@color/text_muted"
+                        android:textSize="9.5sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:background="@drawable/bg_btn_primary"
+                    android:clickable="false"
+                    android:focusable="false"
+                    android:gravity="center"
+                    android:minWidth="68dp"
+                    android:paddingStart="13dp"
+                    android:paddingEnd="13dp"
+                    android:text="Play"
+                    android:textColor="@color/accent_ink"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <!-- Legal Section -->
             <TextView

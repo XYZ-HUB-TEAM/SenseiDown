@@ -1996,7 +1996,7 @@
                 android:layout_marginTop="13dp"
                 android:fontFamily="monospace"
                 android:letterSpacing="0.22"
-                android:text="INITIALIZING · v9.6"
+                android:text="INITIALIZING · v9.9"
                 android:textColor="#71717A"
                 android:textSize="8.5sp"
                 android:textStyle="bold" />

@@ -45,6 +45,7 @@ Real on-device **4×** upscale (`341×341` → `1364×1364`, zero cloud servers)
 ### UI, Updates & Privacy
 - Pure `#000000` OLED monochrome design with continuous floating animated logo, GPU horizontal motion-blur tab transitions (`Downloader ↔ Studio`, `Video ↔ Image`), and process-wide shared snow particles.
 - **Built-in GitHub Update Checker:** automatic Obsidian changelog popup on app open (`Later` or live in-dialog `Download` with progress bar, speed, and SHA-256 verification) + animated **Software Update** card in Settings.
+- **Interactive 3D Features Tour (Settings):** 8-chapter keynote showcase pairing a low-end-friendly half-res **OpenGL ES 2.0 GPU shader**, **real phone gyroscope tilt**, **momentum drag-orbit & pinch-to-zoom**, **7 pre-synthesized zero-bloat SFX cues**, real on-device AI Before/After wipe, real computed RGB pixel histograms, and clean cinema mode.
 - Optional hidden **Private Vault** with salted SHA-256 PIN, `FLAG_SECURE`, isolated app storage, biometric unlock (`BiometricPrompt`), and 3D armored portal open/lockdown transitions.
 
 ---
@@ -52,7 +53,7 @@ Real on-device **4×** upscale (`341×341` → `1364×1364`, zero cloud servers)
 ## Latest Release
 Download the signed ARM64 APK from the **[Releases](https://github.com/XYZ-HUB-TEAM/SenseiDown/releases/latest)** page.
 
-- **Version:** `9.6.1` (`versionCode 49`)
+- **Version:** `9.9.1` (`versionCode 54`)
 - **Min Android:** `7.0` (API 24) · **Target:** Android `14` (API 34) · **ABI:** `arm64-v8a` (16KB page-aligned for Android 15/16)
 
 ---

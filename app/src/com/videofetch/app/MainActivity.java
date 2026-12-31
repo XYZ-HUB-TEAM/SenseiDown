@@ -673,7 +673,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
         bar.start();
 
         // Minimal status captions across the 5-second pure-cinema splash
-        splashFooter.setText("INITIALIZING · v9.6");
+        splashFooter.setText("INITIALIZING · v9.9");
         scheduleSplashStep(1400, () -> setSplashCaption("TURBO DOWNLOADER"));
         scheduleSplashStep(2850, () -> setSplashCaption("VIDEO STUDIO"));
         scheduleSplashStep(4150, () -> setSplashCaption("READY"));

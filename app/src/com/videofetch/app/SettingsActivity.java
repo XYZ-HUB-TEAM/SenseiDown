@@ -266,6 +266,20 @@ public class SettingsActivity extends Activity {
                     .show();
         });
 
+        View rowFeatures = findViewById(R.id.rowFeatureShowcase);
+        if (rowFeatures != null) {
+            rowFeatures.setOnTouchListener((v, ev) -> {
+                if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    v.animate().scaleX(0.98f).scaleY(0.98f).setDuration(90).start();
+                } else if (ev.getActionMasked() == MotionEvent.ACTION_UP || ev.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(180)
+                            .setInterpolator(new PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f)).start();
+                }
+                return false;
+            });
+            rowFeatures.setOnClickListener(v -> startActivity(new android.content.Intent(this, FeatureShowcaseActivity.class)));
+        }
+
         findViewById(R.id.rowTermsOfUse).setOnClickListener(v -> showLegalDialog(
                 "Terms of Use",
                 "Last updated: December 2026\n\n"

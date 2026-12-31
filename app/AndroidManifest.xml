@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.videofetch.app"
-    android:versionCode="49"
-    android:versionName="9.6.1">
+    android:versionCode="54"
+    android:versionName="9.9.1">
 
     <uses-sdk
         android:minSdkVersion="24"
@@ -63,6 +63,11 @@
 
         <activity
             android:name=".SettingsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".FeatureShowcaseActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="false" />
 
         <activity
