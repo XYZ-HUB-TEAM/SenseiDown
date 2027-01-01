@@ -19,6 +19,7 @@ import android.view.animation.LinearInterpolator;
 import android.view.animation.PathInterpolator;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -39,7 +40,12 @@ public class SettingsActivity extends Activity {
     private TextView tvSavePathPreview;
     private TextView chipDownload, chipMovies, chipMusic;
     private TextView chip128, chip192, chip320;
-    private Switch swWifiOnly, swAutoPaste, swShowSplash, swSnowBg, swHaptics, swUiSounds;
+    private Switch swWifiOnly, swAutoPaste, swShowSplash, swSnowBg, swHaptics, swUiSounds, swLiteMode;
+    private LinearLayout accentSwatchesRow;
+    private TextView tvAccentThemeLabel;
+    private View particlePickerPanel;
+    private TextView chipParticleSnow, chipParticleEmbers, chipParticleStars, chipParticleRain, tvParticleDensity;
+    private SeekBar seekParticleDensity;
     private TextView tvLibraryStorage, tvCacheStorage;
     private View iconSlotDefault, iconSlotSilver, iconSlotCrimson, iconSlotCyan;
     private TextView tvIconDefault, tvIconSilver, tvIconCrimson, tvIconCyan;
@@ -177,8 +183,18 @@ public class SettingsActivity extends Activity {
         swAutoPaste = findViewById(R.id.swAutoPaste);
         swShowSplash = findViewById(R.id.swShowSplash);
         swSnowBg = findViewById(R.id.swSnowBg);
+        particlePickerPanel = findViewById(R.id.particlePickerPanel);
+        chipParticleSnow = findViewById(R.id.chipParticleSnow);
+        chipParticleEmbers = findViewById(R.id.chipParticleEmbers);
+        chipParticleStars = findViewById(R.id.chipParticleStars);
+        chipParticleRain = findViewById(R.id.chipParticleRain);
+        seekParticleDensity = findViewById(R.id.seekParticleDensity);
+        tvParticleDensity = findViewById(R.id.tvParticleDensity);
         swHaptics = findViewById(R.id.swHaptics);
         swUiSounds = findViewById(R.id.swUiSounds);
+        swLiteMode = findViewById(R.id.swLiteMode);
+        accentSwatchesRow = findViewById(R.id.accentSwatchesRow);
+        tvAccentThemeLabel = findViewById(R.id.tvAccentThemeLabel);
         tvLibraryStorage = findViewById(R.id.tvLibraryStorage);
         tvCacheStorage = findViewById(R.id.tvCacheStorage);
         iconSlotDefault = findViewById(R.id.iconSlotDefault);
@@ -216,17 +232,81 @@ public class SettingsActivity extends Activity {
         styleMonochromeSwitch(swSnowBg);
         styleMonochromeSwitch(swHaptics);
         styleMonochromeSwitch(swUiSounds);
+        styleMonochromeSwitch(swLiteMode);
+        buildAccentSwatches();
     }
 
     private void styleMonochromeSwitch(Switch sw) {
-        int[][] states = new int[][]{
-                new int[]{android.R.attr.state_checked},
-                new int[]{-android.R.attr.state_checked}
-        };
-        ColorStateList thumb = new ColorStateList(states, new int[]{0xFFFFFFFF, 0xFF71717A});
-        ColorStateList track = new ColorStateList(states, new int[]{0xFF52525B, 0xFF232328});
-        sw.setThumbTintList(thumb);
-        sw.setTrackTintList(track);
+        AccentTheme.tintSwitch(sw, this);
+    }
+
+    private void buildAccentSwatches() {
+        if (accentSwatchesRow == null) return;
+        accentSwatchesRow.removeAllViews();
+        float d = getResources().getDisplayMetrics().density;
+        String activeKey = AppSettings.getAccentTheme(this);
+        if (tvAccentThemeLabel != null) {
+            tvAccentThemeLabel.setText("Active accent: " + AccentTheme.LABELS[AccentTheme.indexOf(activeKey)]);
+        }
+        for (int i = 0; i < AccentTheme.KEYS.length; i++) {
+            final String key = AccentTheme.KEYS[i];
+            final int col = AccentTheme.COLORS[i];
+            final boolean act = key.equals(activeKey);
+
+            android.widget.FrameLayout slot = new android.widget.FrameLayout(this);
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, Math.round(44f * d), 1f);
+            slot.setLayoutParams(slp);
+            slot.setClickable(true);
+            slot.setFocusable(true);
+
+            View circle = new View(this);
+            int sz = Math.round((act ? 34f : 28f) * d);
+            android.widget.FrameLayout.LayoutParams clp = new android.widget.FrameLayout.LayoutParams(
+                    sz, sz, android.view.Gravity.CENTER);
+            circle.setLayoutParams(clp);
+            android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+            gd.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            gd.setColor(col);
+            if (act) {
+                gd.setStroke(Math.round(2.5f * d), 0xFFFFFFFF);
+            } else {
+                gd.setStroke(Math.round(1f * d), 0x44FFFFFF);
+            }
+            circle.setBackground(gd);
+            slot.addView(circle);
+
+            if (act) {
+                ImageView ck = new ImageView(this);
+                int csz = Math.round(15f * d);
+                ck.setLayoutParams(new android.widget.FrameLayout.LayoutParams(
+                        csz, csz, android.view.Gravity.CENTER));
+                ck.setImageResource(R.drawable.ic_check);
+                ck.setColorFilter(AccentTheme.INKS[i]);
+                slot.addView(ck);
+            }
+
+            slot.setOnClickListener(v -> {
+                AppSettings.setAccentTheme(this, key);
+                UiFeedback.snap(v);
+                applyAccentToSettings();
+            });
+            accentSwatchesRow.addView(slot);
+        }
+    }
+
+    private void applyAccentToSettings() {
+        buildAccentSwatches();
+        AccentTheme.tintSwitch(swWifiOnly, this);
+        AccentTheme.tintSwitch(swAutoPaste, this);
+        AccentTheme.tintSwitch(swShowSplash, this);
+        AccentTheme.tintSwitch(swSnowBg, this);
+        AccentTheme.tintSwitch(swHaptics, this);
+        AccentTheme.tintSwitch(swUiSounds, this);
+        AccentTheme.tintSwitch(swLiteMode, this);
+        AccentTheme.tintSeekBar(seekParticleDensity, this);
+        updateFolderChips(AppSettings.getSaveFolder(this));
+        updateBitrateChips(AppSettings.getMp3Bitrate(this));
+        updateParticleUi();
     }
 
     private void loadState() {
@@ -237,8 +317,11 @@ public class SettingsActivity extends Activity {
         swAutoPaste.setChecked(AppSettings.isAutoPaste(this));
         swShowSplash.setChecked(!AppSettings.isSkipSplash(this));
         swSnowBg.setChecked(AppSettings.isSnowEnabled(this));
+        updateParticleUi();
         swHaptics.setChecked(AppSettings.isHapticsEnabled(this));
         swUiSounds.setChecked(AppSettings.isUiSoundsEnabled(this));
+        if (swLiteMode != null) swLiteMode.setChecked(AppSettings.isLiteMode(this));
+        AccentTheme.tintSeekBar(seekParticleDensity, this);
     }
 
     private void wireEvents() {
@@ -265,7 +348,29 @@ public class SettingsActivity extends Activity {
         swSnowBg.setOnCheckedChangeListener((b, checked) -> {
             AppSettings.setSnowEnabled(this, checked);
             updateSnowState(checked);
+            if (particlePickerPanel != null) {
+                particlePickerPanel.setVisibility(checked ? View.VISIBLE : View.GONE);
+            }
         });
+        if (chipParticleSnow != null) {
+            chipParticleSnow.setOnClickListener(v -> selectParticleStyle("snow", v));
+            chipParticleEmbers.setOnClickListener(v -> selectParticleStyle("embers", v));
+            chipParticleStars.setOnClickListener(v -> selectParticleStyle("stars", v));
+            chipParticleRain.setOnClickListener(v -> selectParticleStyle("rain", v));
+            seekParticleDensity.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+                    int pct = 25 + progress;
+                    if (tvParticleDensity != null) tvParticleDensity.setText(pct + "%");
+                    if (fromUser) {
+                        AppSettings.setParticleDensity(SettingsActivity.this, pct);
+                        if (settingsSnowBg != null) settingsSnowBg.reloadPreferences();
+                    }
+                }
+                @Override public void onStartTrackingTouch(SeekBar sb) {}
+                @Override public void onStopTrackingTouch(SeekBar sb) { UiFeedback.tap(sb); }
+            });
+        }
         swHaptics.setOnCheckedChangeListener((b, checked) -> {
             AppSettings.setHapticsEnabled(this, checked);
             if (checked) UiFeedback.snap(b);
@@ -274,6 +379,20 @@ public class SettingsActivity extends Activity {
             AppSettings.setUiSoundsEnabled(this, checked);
             if (checked) UiFeedback.success(this);
         });
+        if (swLiteMode != null) {
+            swLiteMode.setOnCheckedChangeListener((b, checked) -> {
+                AppSettings.setLiteMode(this, checked);
+                if (settingsSnowBg != null) settingsSnowBg.reloadPreferences();
+                UiFeedback.tap(b);
+                toast(checked ? "Lite mode ON — lighter particles & AI caps" : "Lite mode OFF — full visual fidelity");
+            });
+            View rowLite = findViewById(R.id.rowLiteMode);
+            if (rowLite != null) rowLite.setOnClickListener(v -> swLiteMode.setChecked(!swLiteMode.isChecked()));
+        }
+        View aboutCard = findViewById(R.id.aboutVersionCard);
+        if (aboutCard != null) {
+            aboutCard.setOnClickListener(v -> openWhatsNewViewer());
+        }
 
         findViewById(R.id.rowWifiOnly).setOnClickListener(v -> swWifiOnly.setChecked(!swWifiOnly.isChecked()));
         findViewById(R.id.rowAutoPaste).setOnClickListener(v -> swAutoPaste.setChecked(!swAutoPaste.isChecked()));
@@ -489,6 +608,7 @@ public class SettingsActivity extends Activity {
                 String currentVer = AppUpdater.getCurrentVersion(getApplicationContext());
                 AppUpdater.ReleaseInfo info = AppUpdater.fetchLatestRelease(getApplicationContext());
                 AppSettings.markUpdateChecked(getApplicationContext());
+                AppSettings.saveCachedChangelog(getApplicationContext(), info.tagName, info.body);
                 boolean newer = AppUpdater.isNewerVersion(info.tagName, currentVer);
                 mainHandler.post(() -> {
                     checkingUpdate = false;
@@ -625,6 +745,38 @@ public class SettingsActivity extends Activity {
         UiFeedback.tap(chip192);
     }
 
+    private void selectParticleStyle(String style, View v) {
+        AppSettings.setParticleStyle(this, style);
+        if (!AppSettings.isSnowEnabled(this)) {
+            AppSettings.setSnowEnabled(this, true);
+            swSnowBg.setChecked(true);
+            updateSnowState(true);
+        }
+        updateParticleUi();
+        if (settingsSnowBg != null) {
+            settingsSnowBg.reloadPreferences();
+            settingsSnowBg.addBreezeImpulse(48f, -12f);
+        }
+        UiFeedback.snap(v);
+    }
+
+    private void updateParticleUi() {
+        boolean on = AppSettings.isSnowEnabled(this);
+        if (particlePickerPanel != null) {
+            particlePickerPanel.setVisibility(on ? View.VISIBLE : View.GONE);
+        }
+        String st = AppSettings.getParticleStyle(this);
+        if (chipParticleSnow != null) {
+            styleChip(chipParticleSnow, "snow".equals(st));
+            styleChip(chipParticleEmbers, "embers".equals(st));
+            styleChip(chipParticleStars, "stars".equals(st));
+            styleChip(chipParticleRain, "rain".equals(st));
+        }
+        int pct = AppSettings.getParticleDensity(this);
+        if (seekParticleDensity != null) seekParticleDensity.setProgress(Math.max(0, Math.min(125, pct - 25)));
+        if (tvParticleDensity != null) tvParticleDensity.setText(pct + "%");
+    }
+
     private void selectAppIcon(String key) {
         String current = AppSettings.getAppIcon(this);
         if (key.equals(current)) return;
@@ -681,8 +833,51 @@ public class SettingsActivity extends Activity {
     }
 
     private void styleChip(TextView tv, boolean active) {
-        tv.setBackgroundResource(active ? R.drawable.bg_chip_active : R.drawable.bg_chip_inactive);
-        tv.setTextColor(getColor(active ? R.color.chip_active_text : R.color.text_secondary));
+        AccentTheme.styleChip(tv, active, this);
+    }
+
+    private void openWhatsNewViewer() {
+        String curVer = AppUpdater.getCurrentVersion(this);
+        String cachedTag = AppSettings.getCachedChangelogTag(this);
+        String cachedBody = AppSettings.getCachedChangelogBody(this);
+        if (cachedBody != null && !cachedBody.trim().isEmpty()) {
+            AppUpdater.ReleaseInfo localInfo = new AppUpdater.ReleaseInfo();
+            localInfo.tagName = !cachedTag.isEmpty() ? cachedTag : ("v" + curVer);
+            localInfo.versionName = localInfo.tagName.replaceFirst("^[vV]", "");
+            localInfo.title = "Sensei Down " + localInfo.tagName;
+            localInfo.body = cachedBody;
+            UpdateDialogHelper.showChangelogViewer(this, ioPool, localInfo, curVer);
+            return;
+        }
+        toast("Fetching release notes…");
+        ioPool.execute(() -> {
+            try {
+                AppUpdater.ReleaseInfo info = AppUpdater.fetchLatestRelease(getApplicationContext());
+                AppSettings.saveCachedChangelog(getApplicationContext(), info.tagName, info.body);
+                mainHandler.post(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (AppUpdater.isNewerVersion(info.tagName, curVer)) {
+                        openUpdateDialog(info, curVer);
+                    } else {
+                        UpdateDialogHelper.showChangelogViewer(this, ioPool, info, curVer);
+                    }
+                });
+            } catch (Exception e) {
+                mainHandler.post(() -> {
+                    AppUpdater.ReleaseInfo fallback = new AppUpdater.ReleaseInfo();
+                    fallback.tagName = "v" + curVer;
+                    fallback.versionName = curVer;
+                    fallback.title = "Sensei Down v" + curVer;
+                    fallback.body = "### What's New\n"
+                            + "- **Watch-Later Bookmarks & Link History:** Save links without downloading and re-grab any past download.\n"
+                            + "- **OLED Accent Theme Picker:** 6 accent tints including Silver, Cyan, Emerald, Crimson, Amber & Sakura.\n"
+                            + "- **Interactive Empty-State Orbits:** Subtle pulsing ring animation inside Library.\n"
+                            + "- **Lite Mode:** Smooth low-end phone optimization toggle.\n"
+                            + "- **Auto-Updater Fix:** Pinned Download & Install buttons across all screen sizes.";
+                    UpdateDialogHelper.showChangelogViewer(this, ioPool, fallback, curVer);
+                });
+            }
+        });
     }
 
     private void refreshStorage() {

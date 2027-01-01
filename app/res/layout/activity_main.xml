@@ -829,6 +829,22 @@
                             android:textSize="10.5sp" />
 
                         <TextView
+                            android:id="@+id/btnBookmarkLink"
+                            android:layout_width="wrap_content"
+                            android:layout_height="28dp"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/bg_chip_inactive"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="10dp"
+                            android:text="Save Later"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="10.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
                             android:id="@+id/btnToggleTrim"
                             android:layout_width="wrap_content"
                             android:layout_height="28dp"
@@ -1007,6 +1023,23 @@
                     android:text="LIBRARY"
                     android:textColor="@color/text_secondary"
                     android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnSavedLinks"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="7dp"
+                    android:background="@drawable/bg_badge"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingStart="9dp"
+                    android:paddingTop="3.5dp"
+                    android:paddingEnd="9dp"
+                    android:paddingBottom="3.5dp"
+                    android:text="Later &amp; Links"
+                    android:textColor="@color/text_primary"
+                    android:textSize="10sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -1273,17 +1306,28 @@
                 android:paddingBottom="32dp">
 
                 <FrameLayout
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
-                    android:background="@drawable/bg_empty_halo">
+                    android:layout_width="76dp"
+                    android:layout_height="76dp">
 
-                    <ImageView
-                        android:layout_width="26dp"
-                        android:layout_height="26dp"
+                    <com.videofetch.app.EmptyPulseView
+                        android:id="@+id/emptyPulseRing"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+
+                    <FrameLayout
+                        android:layout_width="50dp"
+                        android:layout_height="50dp"
                         android:layout_gravity="center"
-                        android:contentDescription="No downloads"
-                        android:src="@drawable/ic_video"
-                        android:tint="@color/accent_silver" />
+                        android:background="@drawable/bg_empty_halo">
+
+                        <ImageView
+                            android:layout_width="23dp"
+                            android:layout_height="23dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="No downloads"
+                            android:src="@drawable/ic_video"
+                            android:tint="@color/accent_silver" />
+                    </FrameLayout>
                 </FrameLayout>
 
                 <TextView
@@ -2111,7 +2155,7 @@
                 android:layout_marginTop="13dp"
                 android:fontFamily="monospace"
                 android:letterSpacing="0.22"
-                android:text="INITIALIZING · v10.2"
+                android:text="INITIALIZING · v10.3"
                 android:textColor="#71717A"
                 android:textSize="8.5sp"
                 android:textStyle="bold" />

@@ -884,7 +884,7 @@ public class DownloadEngine {
                 FormatOption cachedOpt = getCachedFormat(url, formatId);
                 if (cachedOpt != null) {
                     try {
-                        DownloadItem fast = tryDownloadFromCachedFormat(ctx, cachedOpt, url, knownTitle, platform, bitrateKbps, jobDir, processId, cancelled, cb);
+                        DownloadItem fast = tryDownloadFromCachedFormat(ctx, cachedOpt, url, knownTitle, knownThumbUrl, platform, bitrateKbps, jobDir, processId, cancelled, cb);
                         if (fast != null) return fast;
                     } catch (PausedException pe) {
                         keepJobDir = true;
@@ -910,7 +910,7 @@ public class DownloadEngine {
             // FULL ENGINE: yt-dlp native turbo (skips slow aria2c 16x handshake stall) + no-login WebView fallback
             cb.onStage(effectiveClip != null ? "Preparing clip cut..." : "Resolving stream...", 0, platform);
             try {
-                return downloadWithYtDlpTurbo(ctx, url, effectiveSpec, effectiveLabel, isAudioReq, bitrateKbps, effectiveClip, knownTitle, platform, jobDir, processId, cancelled, cb);
+                return downloadWithYtDlpTurbo(ctx, url, effectiveSpec, effectiveLabel, isAudioReq, bitrateKbps, effectiveClip, knownTitle, knownThumbUrl, platform, jobDir, processId, cancelled, cb);
             } catch (PausedException pe) {
                 keepJobDir = true;
                 throw pe;
@@ -954,7 +954,7 @@ public class DownloadEngine {
      * Bypasses booting Python/yt-dlp/QuickJS a second time — drops "Preparing stream" from ~8s to ~0.2s!
      */
     private static DownloadItem tryDownloadFromCachedFormat(
-            Context ctx, FormatOption opt, String origUrl, String knownTitle,
+            Context ctx, FormatOption opt, String origUrl, String knownTitle, String knownThumbUrl,
             String platform, int mp3BitrateKbps, File jobDir, String processId, AtomicBoolean cancelled, Callback cb
     ) throws Exception {
         String customUa = opt.httpHeaders != null ? opt.httpHeaders.get("User-Agent") : null;
@@ -997,6 +997,8 @@ public class DownloadEngine {
             if (!outMp3.exists() || outMp3.length() == 0) {
                 throw new IOException("FFmpeg MP3 conversion failed");
             }
+            cb.onStage("Embedding cover art & ID3 tags...", 97, "ID3v2.3");
+            MediaConverter.tagMp3WithArt(ctx, outMp3, jobDir, displayTitle, platform, knownThumbUrl, null);
             cb.onStage("Saving to " + AppSettings.getSaveFolderDisplay(ctx) + "...", 99, UrlUtils.formatBytes(outMp3.length()));
             MediaSaver.SavedFile saved = MediaSaver.saveToDownloads(ctx, outMp3, outMp3.getName(), "audio/mpeg");
             return buildDownloadItem(processId, origUrl, saved, "MP3 " + mp3BitrateKbps + "k", platform, true);
@@ -1689,7 +1691,7 @@ public class DownloadEngine {
 
     private static DownloadItem downloadWithYtDlpTurbo(
             Context ctx, String url, String formatSpec, String formatLabel, boolean isAudioReq, int mp3BitrateKbps, String clipRange, String knownTitle,
-            String platform, File jobDir, String processId, AtomicBoolean cancelled, Callback cb
+            String knownThumbUrl, String platform, File jobDir, String processId, AtomicBoolean cancelled, Callback cb
     ) throws Exception {
         ensureEngineReady(ctx, cb);
         if (cancelled.get()) throw new CancelledException();
@@ -1724,6 +1726,11 @@ public class DownloadEngine {
         String desiredName = (knownTitle != null && !knownTitle.trim().isEmpty())
                 ? knownTitle.trim() + clipTag + getExtension(rawName)
                 : stripExtension(rawName) + clipTag + getExtension(rawName);
+
+        if (isAudio && rawName.toLowerCase(Locale.US).endsWith(".mp3")) {
+            cb.onStage("Embedding cover art & ID3 tags...", 97, "ID3v2.3");
+            MediaConverter.tagMp3WithArt(ctx, resultFile, jobDir, stripExtension(desiredName), platform, knownThumbUrl, null);
+        }
 
         MediaSaver.SavedFile saved = MediaSaver.saveToDownloads(ctx, resultFile, desiredName, mime);
 

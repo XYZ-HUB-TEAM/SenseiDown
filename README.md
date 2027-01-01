@@ -6,14 +6,14 @@
 
 **Offline-first, pure-OLED Android (`ARM64`) media downloader, Video Studio, Image Studio with Vulkan GPU AI Upscaling, Interactive 3D Tour, and smart media library — built natively on Android with zero Gradle.**
 
-[![Latest Release](https://img.shields.io/badge/release-v10.2.1-FFFFFF?style=for-the-badge&logo=github&logoColor=000000&labelColor=111114)](https://github.com/XYZ-HUB-TEAM/SenseiDown/releases/tag/v10.2.1)
+[![Latest Release](https://img.shields.io/badge/release-v10.3.0-FFFFFF?style=for-the-badge&logo=github&logoColor=000000&labelColor=111114)](https://github.com/XYZ-HUB-TEAM/SenseiDown/releases/tag/v10.3.0)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024--34)-E4E4E7?style=for-the-badge&logo=android&logoColor=FFFFFF&labelColor=111114)](#download)
 [![ABI](https://img.shields.io/badge/ABI-arm64--v8a%20·%2016KB-A1A1AA?style=for-the-badge&labelColor=111114)](#download)
 [![Engine](https://img.shields.io/badge/Vulkan%20NCNN-FFmpeg%207.1.1-71717A?style=for-the-badge&labelColor=111114)](#image-studio--vulkan-ai-upscaler)
 
 <br />
 
-**[Download v10.2.1](https://github.com/XYZ-HUB-TEAM/SenseiDown/releases/download/v10.2.1/SenseiDown.apk)** ·
+**[Download v10.3.0](https://github.com/XYZ-HUB-TEAM/SenseiDown/releases/download/v10.3.0/SenseiDown.apk)** ·
 **[Screenshots](#screenshots)** ·
 **[Features](#features)** ·
 **[AI Upscaler Gallery](#ai-upscaler--before--after)** ·
@@ -29,10 +29,10 @@
 | Area | What's Inside |
 | :--- | :--- |
 | **Downloader** | Real format scanning, **2K / 4K**, clip trimming before download, **Playlists & Channels**, Share-Sheet quick download, Pause / Resume multi-queue, Web fallback sniffer |
-| **Library & Player** | Search, sort, filters, **Bulk Multi-Select** (Share / Delete), delete animations, gesture Player with **speed control**, `±10s` seek, and **Picture-in-Picture (PiP)** |
+| **Library & Player** | Search, sort, filters, **Swipe Actions** (`Studio` / `Delete`), **Bulk Multi-Select** (Share / Delete), **Smart MP3 ID3v2.3 + Cover Art**, delete animations, gesture Player with **speed control**, `±10s` seek, and **Picture-in-Picture (PiP)** |
 | **Video Studio** | Offline **FFmpeg 7.1.1** Motion Blur (`Gaussian`, `RSMB Tail`, `Echo Streak`), real **30–120 FPS Boost**, optical `AMD CAS` Crisp, and **Frame-by-Frame lossless PNG Extractor** |
 | **Image Studio** | Adjustments, 7 live filter presets, Manga/Halftone engine, StackBlur/Portrait bokeh, Crop/Transform, **Vulkan GPU AI Upscaler** (`Normal` / `Anime` / `4x-UltraSharp`), and **Live `⇄ Wipe` Before/After Slider** |
-| **UI & Polish** | Pure `#000000` OLED aesthetic, GPU motion-blur tab transitions, snow background, **4 selectable App Icons**, **Custom Haptics & Subtle UI Clicks**, **8-chapter 3D Features Tour**, and **GitHub Auto-Updater** |
+| **UI & Polish** | Pure `#000000` OLED aesthetic, **6 Accent Themes**, **Ambient Particle Picker + Density**, **Lite Mode**, **4 selectable App Icons**, **Custom Haptics & UI Clicks**, **8-chapter 3D Features Tour**, and **GitHub Auto-Updater + What's New** |
 
 ---
 
@@ -59,10 +59,13 @@
   - Check/uncheck items, pick a preset (`Best`, `1080p`, `720p`, `480p`, `MP3`), and enqueue in one tap.
 - **Clip-Before-Download (Time Trim):** toggle **`Trim Clip`** right inside the preview card to grab exact `MM:SS → MM:SS` segments via `yt-dlp --download-sections --force-keyframes-at-cuts`.
 - **Dismissible Clipboard Auto-Detect Banner:** detects copied video links cleanly on app open (optional auto-paste toggle in Settings) with a **`×` dismiss button** that silences that specific URL until a new link is copied.
+- **Watch-Later Bookmarks & Link History (`LinkVaultStore`):** tap **`Save Later`** inside the preview card to bookmark links, inspect both tabs inside **`Later & Links`**, and jump back to **`Re-grab (Pick Quality)`** on any history item or saved link.
+- **Smart MP3 Tag & Cover Art Writer (`MediaConverter`):** every downloaded or extracted MP3 embeds `ID3v2.3` `title`, `artist`, `album`, `date`, and `comment` metadata plus a center-cropped square `640×640` front cover (`APIC`) recognized by music players.
 - **True Pause / Resume Multi-Queue (`DownloadService`):** parallel byte-range downloading (`aria2c` / multi-lane + `yt-dlp --continue`), foreground speed & ETA notifications, interactive **Pause / Cancel** notification actions, Wi-Fi-only guard, and `WebMediaSniffer` fallback support.
 
 ### 🗂️ OLED Library & Built-In Player
-- **Smart Library:** instant search, sort (`Newest`, `Largest`, `A–Z`), media filters (`All`, `Video`, `Audio`), live folder/size counter, cached thumbnails (`ThumbCache`), and smooth collapse animations on delete.
+- **Smart Library:** instant search, sort (`Newest`, `Largest`, `A–Z`), media filters (`All`, `Video`, `Audio`), live folder/size counter, cached thumbnails (`ThumbCache`), interactive **Empty-State Orbit** (`EmptyPulseView`), and smooth collapse animations on delete.
+- **Library Card Swipe Actions:** swipe any card **right** to launch **Video / Image Studio** (or **Share** for audio), or swipe **left** to **Delete** — with reveal badges, haptic detent snap, and smooth spring return (auto-disabled during Multi-Select).
 - **Bulk Multi-Select Mode:** long-press any card (or tap **`Select`** in the Library header) to reveal selection badges, highlighted card borders, and a sticky action bar: **`All` / `None`**, **`Share`** (`ACTION_SEND_MULTIPLE`), **`Delete`**, and **`×` / Back** to exit.
 - **In-App Player (`MediaPlayerActivity`):**
   - Smooth horizontal scrub, left/right edge vertical gestures for **brightness & volume**, **`±10s`** skip buttons, playback **speed cycling**, and **Picture-in-Picture (PiP)**.
@@ -91,10 +94,10 @@
   - **Mastering Export:** `JPG` (`yuvj444p` ≥95%), lossless `PNG`, and `WEBP` (`-preset photo -method 6`).
 
 ### ✨ UI, Motion, Audio & System Tools
-- **Pure `#000000` OLED Design:** floating animated top brand emblem, GPU horizontal motion-blur tab transitions (`Downloader ↔ Studio`, `Video ↔ Image`), customizable **snow particle background** (process-wide shared state), and smooth splash & Settings transitions.
+- **Pure `#000000` OLED Design:** floating animated top brand emblem, GPU horizontal motion-blur tab transitions (`Downloader ↔ Studio`, `Video ↔ Image`), **6 live OLED Accent Themes** (`Silver`, `Cyan`, `Emerald`, `Crimson`, `Amber`, `Sakura`), **Ambient Particle Picker** (`Snow`, `Embers`, `Stars`, `Rain`, `Off` + `25%–150%` Density slider), and optional **Lite Mode** (caps particles, trims blurs, pauses idle orbits, lowers default AI caps for low-end phones).
 - **Interactive 3D Features Tour (`Settings → Features Tour`):** 8-chapter showcase combining a low-end-optimized half-res **OpenGL ES 2.0 GPU shader** (`ShowcaseGlView`), **real gyroscope tilt**, momentum drag-orbit & pinch-to-zoom, **7 pre-synthesized RAM SFX cues** (`ShowcaseAudio`), live AI Before/After wipe, real computed RGB histograms, speed toggle (`0.7× / 1× / 1.5×`), and Clean Cinema Mode.
 - **Custom Haptics & Subtle UI Clicks (`UiFeedback`):** RAM-synthesized soft acoustic ticks (0 KB assets, auto-muted in silent/vibrate mode) + `VibrationEffect` pulses with two independent toggles in **Settings → Preferences** (`Haptic feedback` and `Subtle UI clicks`). Wired across tab switches, clipboard banner, scan complete, download complete, wipe 50% detent, Frame Extractor, Library multi-select, and App Icon switching.
-- **In-App GitHub Auto-Updater (`AppUpdater` + `UpdateDialogHelper`):** automatic Obsidian changelog popup on cold open (`Later` or live in-dialog `Download` with speed, progress bar, Cancel/Retry, and SHA-256 verification via `ApkFileProvider`) + animated **Software Update** card in Settings.
+- **In-App GitHub Auto-Updater (`AppUpdater` + `UpdateDialogHelper`):** automatic Obsidian changelog popup on cold open (pre-measured scroll height keeps **`Later`** / **`Download & Install`** visible on long notes), live speed/ETA progress bar with SHA-256 verification via `ApkFileProvider`, animated **Software Update** card in Settings, plus an offline **"What's New" Viewer** (`Notes ›`).
 - **Storage & Privacy:** selectable save directory (`Download`, `Movies`, `Music`), library/cache storage readouts with 1-tap temp cache clear, in-app Terms of Use & Privacy Policy, plus optional isolated **Private Vault** support with salted SHA-256 PIN, `FLAG_SECURE`, biometric unlock (`BiometricPrompt`), and 3D portal transitions.
 
 ---
@@ -127,14 +130,14 @@ Switch between **4 bespoke launcher icon editions** directly inside **Settings �
 
 ## Download
 
-Get the signed ARM64 APK from the **[Latest Release (v10.2.1)](https://github.com/XYZ-HUB-TEAM/SenseiDown/releases/tag/v10.2.1)** page:
+Get the signed ARM64 APK from the **[Latest Release (v10.3.0)](https://github.com/XYZ-HUB-TEAM/SenseiDown/releases/tag/v10.3.0)** page:
 
 | Field | Value |
 | :--- | :--- |
-| **Version** | `v10.2.1` (`versionCode 59`) |
+| **Version** | `v10.3.0` (`versionCode 61`) |
 | **Package** | `com.videofetch.app` |
 | **Size** | `96,322,998` bytes (~91.9 MB) |
-| **SHA-256** | `9d146bd4908844003a8cdfa018cad82830f9c331338b6b119ee3820ca1882487` |
+| **SHA-256** | `7030eeff751f1774d008e3b72b7b9993879aa13cf2140dfd1fa461bfa7255e8b` |
 | **Requirements** | Android `7.0+` (API 24) · Target API `34` · `arm64-v8a` (16 KB page-aligned) |
 | **Signing** | APK Signature Scheme v2 + v3 (consistent cert for safe in-place updates) |
 
@@ -155,7 +158,11 @@ app/
     PlaylistActivity.java     # YouTube playlist, channel & SoundCloud set batch queue
     QuickShareActivity.java   # Android Share-Sheet quick download
     WebMediaSniffer.java      # Fallback web media detection
-    MediaConverter.java       # Offline audio extraction/conversion
+    MediaConverter.java       # Offline MP3/Compress/GIF converter + ID3v2.3 & cover art writer
+    LinkVaultStore.java       # Watch-Later bookmarks & download link history store
+    AccentTheme.java          # 6 live OLED accent theme tints
+    EmptyPulseView.java       # Interactive empty Library orbit ring
+    SnowBackgroundView.java   # Ambient particle engine (Snow/Embers/Stars/Rain + density)
     MediaPlayerActivity.java  # Gesture Video/Audio player with PiP & FPS metadata
     VideoEditorActivity.java  # Offline Video Studio UI + 3s preview compare
     VideoStudioEngine.java    # FFmpeg Motion Blur, 30-120 FPS Boost & AMD CAS engine

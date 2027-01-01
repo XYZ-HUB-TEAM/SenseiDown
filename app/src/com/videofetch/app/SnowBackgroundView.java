@@ -21,7 +21,12 @@ import java.util.Random;
 public class SnowBackgroundView extends View {
     private static final int CALM_COUNT = 74;
     private static final int SPLASH_COUNT = 112;
-    private static final int MAX_COUNT = SPLASH_COUNT;
+    private static final int MAX_COUNT = 128;
+
+    private static final int STYLE_SNOW = 0;
+    private static final int STYLE_EMBERS = 1;
+    private static final int STYLE_STARS = 2;
+    private static final int STYLE_RAIN = 3;
 
     private static final float[] LAYER_DEPTH = new float[]{0.35f, 0.70f, 1.20f};
 
@@ -74,6 +79,9 @@ public class SnowBackgroundView extends View {
     private float impulseX = 0f; // px/s
     private float impulseY = 0f; // px/s
     private float glowEnergy = 0f; // 1.0 -> 0.0 after download completion
+    private int styleMode = STYLE_SNOW;
+    private int densityPct = 100;
+    private long lastPrefCheckMs = 0L;
 
     public SnowBackgroundView(Context context) {
         super(context);
@@ -94,8 +102,25 @@ public class SnowBackgroundView extends View {
         density = getResources().getDisplayMetrics().density;
         flakePaint.setStyle(Paint.Style.FILL);
         flakePaint.setColor(0xFFFFFFFF);
+        flakePaint.setStrokeCap(Paint.Cap.ROUND);
         haloPaint.setStyle(Paint.Style.FILL);
         haloPaint.setColor(0xFFFFFFFF);
+        reloadPreferences();
+    }
+
+    public void reloadPreferences() {
+        Context ctx = getContext();
+        if (ctx == null) return;
+        String s = AppSettings.getParticleStyle(ctx);
+        int next = "embers".equals(s) ? STYLE_EMBERS
+                : "stars".equals(s) ? STYLE_STARS
+                : "rain".equals(s) ? STYLE_RAIN : STYLE_SNOW;
+        this.styleMode = next;
+        this.densityPct = AppSettings.getParticleDensity(ctx);
+        this.lastPrefCheckMs = System.currentTimeMillis();
+        if (getVisibility() == VISIBLE && getWindowVisibility() == VISIBLE) {
+            postInvalidateOnAnimation();
+        }
     }
 
     public void setSplashMode(boolean enabled) {
@@ -342,7 +367,20 @@ public class SnowBackgroundView extends View {
 
         float d = density;
         float pad = 16f * d;
-        int activeCount = splashMode ? SPLASH_COUNT : CALM_COUNT;
+        // Pick up Settings changes smoothly when returning to any screen
+        long nowMs = System.currentTimeMillis();
+        if (nowMs - lastPrefCheckMs > 1200L) {
+            lastPrefCheckMs = nowMs;
+            String s = AppSettings.getParticleStyle(getContext());
+            styleMode = "embers".equals(s) ? STYLE_EMBERS
+                    : "stars".equals(s) ? STYLE_STARS
+                    : "rain".equals(s) ? STYLE_RAIN : STYLE_SNOW;
+            densityPct = AppSettings.getParticleDensity(getContext());
+        }
+        int baseCnt = splashMode ? SPLASH_COUNT : CALM_COUNT;
+        boolean lite = AppSettings.isLiteMode(getContext());
+        int activeCount = Math.max(12, Math.min(lite ? 28 : MAX_COUNT, Math.round(baseCnt * (densityPct / 100f))));
+        final int curStyle = styleMode;
 
         // Smoothstep envelope for download-complete sparkle glow
         float g = glowEnergy;
@@ -361,7 +399,15 @@ public class SnowBackgroundView extends View {
             float depth = LAYER_DEPTH[lyr];
 
             int a = baseAlpha[i];
-            if (splashMode) {
+            if (curStyle == STYLE_STARS) {
+                float tw = 0.28f + 0.72f * (0.5f + 0.5f * (float) Math.sin(shimmerPhase[i] * 1.15f));
+                a = Math.min(240, Math.round((a + 28) * tw));
+            } else if (curStyle == STYLE_EMBERS) {
+                float fl = 0.72f + 0.28f * (float) Math.sin(shimmerPhase[i] * 2.2f);
+                a = Math.min(245, Math.round((a + 32) * fl));
+            } else if (curStyle == STYLE_RAIN) {
+                a = Math.min(215, Math.round(a * 0.88f + 22f));
+            } else if (splashMode) {
                 float breathe = 0.90f + 0.14f * (float) Math.sin(shimmerPhase[i]);
                 a = Math.min(230, Math.round(a * breathe * (i >= CALM_COUNT ? 0.88f : 1.08f)));
             }
@@ -370,26 +416,80 @@ public class SnowBackgroundView extends View {
                 a = Math.min(248, a + Math.round(glow * glint * (lyr == 2 ? 78f : 56f)));
             }
 
-            if (hasHalo[i]) {
-                float haloScale = 2.35f + glow * 0.85f;
-                int haloAlpha = Math.min(95, (a / 5) + Math.round(glow * 34f));
-                haloPaint.setAlpha(haloAlpha);
-                canvas.drawCircle(fx, fy, r * haloScale, haloPaint);
-            } else if (glow > 0.08f && lyr == 1) {
-                haloPaint.setAlpha(Math.round(glow * 26f));
-                canvas.drawCircle(fx, fy, r * 2.3f, haloPaint);
+            if (curStyle == STYLE_EMBERS) {
+                int emberRgb = (lyr == 2) ? 0xFFFDE68A : (lyr == 1 ? 0xFFFB923C : 0xFFEA580C);
+                if (!lite) {
+                    int haloRgb = (lyr == 2) ? 0xFFFF7A18 : 0xFFDC2626;
+                    haloPaint.setColor(haloRgb);
+                    haloPaint.setAlpha(Math.min(110, (a / 3) + Math.round(glow * 30f)));
+                    canvas.drawCircle(fx, fy, r * (lyr == 2 ? 2.9f : 2.1f), haloPaint);
+                }
+                flakePaint.setColor(emberRgb);
+                flakePaint.setAlpha(a);
+                canvas.drawCircle(fx, fy, r * 0.92f, flakePaint);
+            } else if (curStyle == STYLE_RAIN) {
+                int rainRgb = (lyr == 2) ? 0xFFE0F2FE : (lyr == 1 ? 0xFFBAE6FD : 0xFF93C5FD);
+                float len = (10f + lyr * 8.5f) * d;
+                float slant = len * 0.24f;
+                flakePaint.setColor(rainRgb);
+                flakePaint.setAlpha(a);
+                flakePaint.setStrokeWidth((0.75f + lyr * 0.42f) * d);
+                canvas.drawLine(fx, fy, fx - slant, fy + len, flakePaint);
+            } else if (curStyle == STYLE_STARS) {
+                int starRgb = (i % 5 == 0) ? 0xFFBAE6FD : 0xFFFFFFFF;
+                if (lyr == 2 && a > 120) {
+                    haloPaint.setColor(starRgb);
+                    haloPaint.setAlpha(Math.min(90, a / 3));
+                    canvas.drawCircle(fx, fy, r * 2.5f, haloPaint);
+                    // Crisp subtle 4-point star glint on brightest near stars
+                    float arm = r * 3.1f;
+                    flakePaint.setColor(starRgb);
+                    flakePaint.setAlpha(Math.round(a * 0.65f));
+                    flakePaint.setStrokeWidth(0.75f * d);
+                    canvas.drawLine(fx - arm, fy, fx + arm, fy, flakePaint);
+                    canvas.drawLine(fx, fy - arm, fx, fy + arm, flakePaint);
+                }
+                flakePaint.setColor(starRgb);
+                flakePaint.setAlpha(a);
+                canvas.drawCircle(fx, fy, r * 0.85f, flakePaint);
+            } else {
+                haloPaint.setColor(0xFFFFFFFF);
+                flakePaint.setColor(0xFFFFFFFF);
+                if (!lite && hasHalo[i]) {
+                    float haloScale = 2.35f + glow * 0.85f;
+                    int haloAlpha = Math.min(95, (a / 5) + Math.round(glow * 34f));
+                    haloPaint.setAlpha(haloAlpha);
+                    canvas.drawCircle(fx, fy, r * haloScale, haloPaint);
+                } else if (!lite && glow > 0.08f && lyr == 1) {
+                    haloPaint.setAlpha(Math.round(glow * 26f));
+                    canvas.drawCircle(fx, fy, r * 2.3f, haloPaint);
+                }
+                flakePaint.setAlpha(a);
+                canvas.drawCircle(fx, fy, r, flakePaint);
             }
-
-            flakePaint.setAlpha(a);
-            canvas.drawCircle(fx, fy, r, flakePaint);
 
             if (running) {
                 driftPhase[i] += driftSpeed[i] * dt;
                 shimmerPhase[i] += shimmerSpeed[i] * dt * (1f + glow * 1.4f);
 
                 float localSway = (float) Math.sin(driftPhase[i]) * driftAmpDp[i] * d;
-                float vx = localSway + globalWindPx * depth + curImpX * depth;
-                float vy = speedYDp[i] * d * speedMult + curImpY * depth;
+                float vx, vy;
+                if (curStyle == STYLE_EMBERS) {
+                    // Rising turbulent warm embers
+                    vx = localSway * 1.45f + globalWindPx * 0.7f * depth + curImpX * depth;
+                    vy = -speedYDp[i] * d * 1.25f * speedMult + curImpY * depth;
+                } else if (curStyle == STYLE_RAIN) {
+                    // Fast crisp diagonal cyber-rain
+                    vx = -48f * d * depth + curImpX * depth;
+                    vy = (210f + lyr * 115f) * d * speedMult + curImpY * depth;
+                } else if (curStyle == STYLE_STARS) {
+                    // Ultra-calm deep-space orbital drift
+                    vx = (globalWindPx * 0.16f + localSway * 0.15f) * depth + curImpX * 0.35f * depth;
+                    vy = speedYDp[i] * 0.14f * d * speedMult + curImpY * 0.35f * depth;
+                } else {
+                    vx = localSway + globalWindPx * depth + curImpX * depth;
+                    vy = speedYDp[i] * d * speedMult + curImpY * depth;
+                }
 
                 fx += vx * dt;
                 fy += vy * dt;
@@ -397,11 +497,16 @@ public class SnowBackgroundView extends View {
                 if (fx < -pad) fx = viewW + pad;
                 else if (fx > viewW + pad) fx = -pad;
 
-                if (fy > viewH + pad) {
+                if (curStyle == STYLE_EMBERS && fy < -pad) {
+                    x[i] = fx;
+                    seedFlake(i, false);
+                    y[i] = viewH + pad + rng.nextFloat() * 20f * d;
+                } else if (curStyle != STYLE_EMBERS && fy > viewH + pad) {
                     x[i] = fx;
                     seedFlake(i, false);
                 } else {
                     if (fy < -pad * 2f) fy = viewH + pad;
+                    else if (fy > viewH + pad * 2f) fy = -pad;
                     x[i] = fx;
                     y[i] = fy;
                 }

@@ -386,7 +386,7 @@
                     android:layout_height="1dp"
                     android:background="@color/stroke_subtle" />
 
-                <!-- Snow Background Particles -->
+                <!-- Ambient Particles Background (#50) -->
                 <LinearLayout
                     android:id="@+id/rowSnowBg"
                     android:layout_width="match_parent"
@@ -394,7 +394,7 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingTop="14dp"
-                    android:paddingBottom="14dp">
+                    android:paddingBottom="10dp">
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -405,7 +405,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Snow particles background"
+                            android:text="Ambient particles"
                             android:textColor="@color/text_primary"
                             android:textSize="14sp"
                             android:textStyle="bold" />
@@ -414,7 +414,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Soft drifting white snow on dark theme"
+                            android:text="Live OLED background effect across app"
                             android:textColor="@color/text_muted"
                             android:textSize="11.5sp" />
                     </LinearLayout>
@@ -424,6 +424,119 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="12dp" />
+                </LinearLayout>
+
+                <!-- Ambient Particle Style Chips + Density Slider -->
+                <LinearLayout
+                    android:id="@+id/particlePickerPanel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingBottom="14dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/chipParticleSnow"
+                            android:layout_width="0dp"
+                            android:layout_height="34dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_chip_active"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:text="Snow"
+                            android:textColor="@color/chip_active_text"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/chipParticleEmbers"
+                            android:layout_width="0dp"
+                            android:layout_height="34dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_chip_inactive"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:text="Embers"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/chipParticleStars"
+                            android:layout_width="0dp"
+                            android:layout_height="34dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_chip_inactive"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:text="Stars"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/chipParticleRain"
+                            android:layout_width="0dp"
+                            android:layout_height="34dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_chip_inactive"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:text="Rain"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Density"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+
+                        <SeekBar
+                            android:id="@+id/seekParticleDensity"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:max="125"
+                            android:progress="75"
+                            android:progressTint="#FFFFFF"
+                            android:thumbTint="#FFFFFF" />
+
+                        <TextView
+                            android:id="@+id/tvParticleDensity"
+                            android:layout_width="40dp"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="monospace"
+                            android:gravity="end"
+                            android:text="100%"
+                            android:textColor="@color/text_primary"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <View
@@ -515,6 +628,87 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="12dp" />
                 </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/stroke_subtle" />
+
+                <!-- Lite Mode for Low-End Devices (#89) -->
+                <LinearLayout
+                    android:id="@+id/rowLiteMode"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="14dp"
+                    android:paddingBottom="14dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Lite mode (low-end phones)"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Reduces particles, blur &amp; AI caps for smooth speed"
+                            android:textColor="@color/text_muted"
+                            android:textSize="11.5sp" />
+                    </LinearLayout>
+
+                    <Switch
+                        android:id="@+id/swLiteMode"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- OLED Accent Theme Picker (#71) -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:layout_marginBottom="8dp"
+                android:letterSpacing="0.09"
+                android:text="ACCENT THEME"
+                android:textColor="@color/text_secondary"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <TextView
+                    android:id="@+id/tvAccentThemeLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:text="Active accent: Silver"
+                    android:textColor="@color/accent_silver"
+                    android:textSize="12sp" />
+
+                <LinearLayout
+                    android:id="@+id/accentSwatchesRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal" />
             </LinearLayout>
 
             <!-- App Icon Picker Card -->
@@ -797,9 +991,12 @@
                 android:textStyle="bold" />
 
             <LinearLayout
+                android:id="@+id/aboutVersionCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_card"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="16dp">
@@ -821,7 +1018,7 @@
                         android:id="@+id/tvAboutVersion"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Sensei Down v10.2.1"
+                        android:text="Sensei Down v10.3.0"
                         android:textColor="@color/text_primary"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -830,10 +1027,22 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Precision engine · Multi-queue · Vulkan AI"
+                        android:text="Tap to view What's New changelog"
                         android:textColor="@color/text_muted"
                         android:textSize="11.5sp" />
                 </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:background="@drawable/bg_badge"
+                    android:gravity="center"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="Notes ›"
+                    android:textColor="@color/accent_silver"
+                    android:textSize="10.5sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <!-- Flagship Obsidian Software Update Card -->
@@ -935,7 +1144,7 @@
                                 android:paddingTop="1.5dp"
                                 android:paddingEnd="6dp"
                                 android:paddingBottom="1.5dp"
-                                android:text="v10.2.1"
+                                android:text="v10.3.0"
                                 android:textColor="@color/accent_silver"
                                 android:textSize="9sp"
                                 android:textStyle="bold" />

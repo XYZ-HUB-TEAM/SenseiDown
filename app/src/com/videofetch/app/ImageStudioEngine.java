@@ -378,21 +378,24 @@ public class ImageStudioEngine {
     }
 
     private static int computeBaseCap(EditParams p) {
+        return computeBaseCap(p, null);
+    }
+
+    private static int computeBaseCap(EditParams p, Context ctx) {
         if (p == null) return MAX_EXPORT_DIM;
-        if (p.upscaleMode == UpscaleMode.FAST_2X) return MAX_EXPORT_BASE_FOR_2X;
+        boolean lite = ctx != null && AppSettings.isLiteMode(ctx);
+        if (p.upscaleMode == UpscaleMode.FAST_2X) return lite ? 1440 : MAX_EXPORT_BASE_FOR_2X;
         if (p.upscaleMode == UpscaleMode.AI_NORMAL) {
             if (p.normalPro) {
-                // 999-layer UltraSharp: keep tile grid fast & crisp (up to QHD+ without multi-minute stalls)
-                return p.aiScale == 4 ? 640 : 720;
+                return p.aiScale == 4 ? (lite ? 512 : 640) : (lite ? 576 : 720);
             }
-            return p.aiScale == 4 ? 768 : 1080;
+            return p.aiScale == 4 ? (lite ? 640 : 768) : (lite ? 900 : 1080);
         }
         if (p.upscaleMode == UpscaleMode.AI_ANIME) {
             if (p.animePro) {
-                // 268-layer Anime 6B: fast sweet spot (~4-5x quicker than 1080 base at 128px tiles)
-                return p.aiScale == 4 ? 640 : 720;
+                return p.aiScale == 4 ? (lite ? 512 : 640) : (lite ? 576 : 720);
             }
-            return p.aiScale == 4 ? 768 : 1280;
+            return p.aiScale == 4 ? (lite ? 640 : 768) : (lite ? 960 : 1280);
         }
         return MAX_EXPORT_DIM;
     }
@@ -548,7 +551,7 @@ public class ImageStudioEngine {
         }
 
         int exifOrientation = readExifOrientation(ctx, contentUriStr, localPath);
-        int baseCap = computeBaseCap(params);
+        int baseCap = computeBaseCap(params, ctx);
         Bitmap raw = decodeSampled(ctx, contentUriStr, localPath, bounds.outWidth, bounds.outHeight, baseCap);
         if (raw == null) throw new IOException("Failed to decode full-resolution image.");
         if (CANCEL_FLAG.get()) {

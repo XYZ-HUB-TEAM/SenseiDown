@@ -54,6 +54,26 @@ public class UpdateDialogHelper {
             String currentVersion,
             Listener listener
     ) {
+        return showInternal(activity, ioPool, info, currentVersion, false, listener);
+    }
+
+    public static void showChangelogViewer(
+            Activity activity,
+            ExecutorService ioPool,
+            AppUpdater.ReleaseInfo info,
+            String currentVersion
+    ) {
+        showInternal(activity, ioPool, info, currentVersion, true, null);
+    }
+
+    private static AtomicBoolean showInternal(
+            Activity activity,
+            ExecutorService ioPool,
+            AppUpdater.ReleaseInfo info,
+            String currentVersion,
+            boolean readOnly,
+            Listener listener
+    ) {
         final Handler main = new Handler(Looper.getMainLooper());
         final AtomicBoolean cancelFlag = new AtomicBoolean(false);
         final boolean[] downloading = new boolean[]{false};
@@ -108,17 +128,18 @@ public class UpdateDialogHelper {
         TextView btnCancel = root.findViewById(R.id.btnUpdateDlgCancel);
         TextView btnRetry = root.findViewById(R.id.btnUpdateDlgRetry);
 
-        // Clamp changelog height cleanly for every screen size
-        int maxChH = Math.round(250f * activity.getResources().getDisplayMetrics().density);
-        changelogScroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (b - t > maxChH) {
-                ViewGroup.LayoutParams lp = v.getLayoutParams();
-                if (lp.height != maxChH) {
-                    lp.height = maxChH;
-                    v.setLayoutParams(lp);
-                }
-            }
-        });
+        // Bulletproof dynamic height clamping BEFORE dlg.show() so Later / Download buttons
+        // are ALWAYS pinned visible at the bottom on every phone screen height & font scale!
+        float dens = activity.getResources().getDisplayMetrics().density;
+        int winW = Math.min(
+                Math.round(activity.getResources().getDisplayMetrics().widthPixels * 0.92f),
+                Math.round(430f * dens)
+        );
+        int screenH = activity.getResources().getDisplayMetrics().heightPixels;
+        int maxChH = Math.max(Math.round(145f * dens), Math.min(Math.round(screenH * 0.34f), Math.round(255f * dens)));
+        if (win != null) {
+            win.setLayout(winW, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
 
         String cleanTitle = (info.title != null && !info.title.trim().isEmpty())
                 ? info.title.trim()
@@ -138,12 +159,34 @@ public class UpdateDialogHelper {
             tvItemCount.setText(changeCount + (changeCount == 1 ? " update" : " updates"));
         }
 
+        // Pre-measure changelog content and lock ScrollView height strictly <= maxChH
+        // so the Download & Install button row can NEVER be pushed off-screen!
+        int innerW = Math.max(100, winW - Math.round(62f * dens));
+        changelogContainer.measure(
+                View.MeasureSpec.makeMeasureSpec(innerW, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        );
+        int neededChH = changelogContainer.getMeasuredHeight() + Math.round(18f * dens);
+        ViewGroup.LayoutParams chLp = changelogScroll.getLayoutParams();
+        chLp.height = Math.min(neededChH, maxChH);
+        changelogScroll.setLayoutParams(chLp);
+
         boolean hasSha = info.apkSha256 != null && info.apkSha256.length() == 64;
         if (!hasSha) {
             tvVerify.setText("Signed release from GitHub Releases");
         }
         boolean hasApk = info.apkUrl != null && !info.apkUrl.isEmpty();
-        tvDownloadBtn.setText(hasApk ? "Download & Install" : "Open Release");
+        if (readOnly) {
+            tvBadge.setText("WHAT'S NEW");
+            tvTitle.setText("Sensei Down v" + info.versionName);
+            btnLater.setText("Got it");
+            btnDownload.setVisibility(View.GONE);
+            ViewGroup.MarginLayoutParams llp = (ViewGroup.MarginLayoutParams) btnLater.getLayoutParams();
+            llp.setMarginEnd(0);
+            btnLater.setLayoutParams(llp);
+        } else {
+            tvDownloadBtn.setText(hasApk ? "Download & Install" : "Open Release");
+        }
 
         if (pulseRing != null) pulseRing.setMode(UpdatePulseRingView.MODE_AVAILABLE);
 

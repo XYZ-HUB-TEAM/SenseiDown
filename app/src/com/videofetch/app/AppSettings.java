@@ -17,6 +17,12 @@ public class AppSettings {
     private static final String KEY_SKIP_SPLASH = "skip_splash";
     private static final String KEY_MP3_BITRATE = "mp3_bitrate";      // 128 | 192 | 320
     private static final String KEY_SNOW_BG = "snow_bg";
+    private static final String KEY_PARTICLE_STYLE = "particle_style"; // snow | embers | stars | rain
+    private static final String KEY_PARTICLE_DENSITY = "particle_density"; // 25..150 (default 100)
+    private static final String KEY_ACCENT_THEME = "accent_theme"; // silver | cyan | emerald | crimson | amber | sakura
+    private static final String KEY_LITE_MODE = "lite_mode";
+    private static final String KEY_CACHED_CHANGELOG_TAG = "cached_changelog_tag";
+    private static final String KEY_CACHED_CHANGELOG_BODY = "cached_changelog_body";
     private static final String KEY_LAST_UPDATE_CHECK = "last_update_check_ms";
     private static final String KEY_DISMISSED_UPDATE_VER = "dismissed_update_ver";
     private static final String KEY_APP_ICON = "app_icon_variant"; // default | silver | crimson | cyan
@@ -71,6 +77,61 @@ public class AppSettings {
 
     public static void setSnowEnabled(Context ctx, boolean val) {
         prefs(ctx).edit().putBoolean(KEY_SNOW_BG, val).apply();
+    }
+
+    public static String getParticleStyle(Context ctx) {
+        String s = prefs(ctx).getString(KEY_PARTICLE_STYLE, "snow");
+        if ("embers".equals(s) || "stars".equals(s) || "rain".equals(s)) return s;
+        return "snow";
+    }
+
+    public static void setParticleStyle(Context ctx, String style) {
+        prefs(ctx).edit().putString(KEY_PARTICLE_STYLE, style == null ? "snow" : style).apply();
+    }
+
+    public static int getParticleDensity(Context ctx) {
+        int d = prefs(ctx).getInt(KEY_PARTICLE_DENSITY, 100);
+        return Math.max(25, Math.min(150, d));
+    }
+
+    public static void setParticleDensity(Context ctx, int pct) {
+        int clamped = Math.max(25, Math.min(150, pct));
+        prefs(ctx).edit().putInt(KEY_PARTICLE_DENSITY, clamped).apply();
+    }
+
+    public static String getAccentTheme(Context ctx) {
+        String v = prefs(ctx).getString(KEY_ACCENT_THEME, "silver");
+        for (String k : AccentTheme.KEYS) {
+            if (k.equals(v)) return v;
+        }
+        return "silver";
+    }
+
+    public static void setAccentTheme(Context ctx, String key) {
+        prefs(ctx).edit().putString(KEY_ACCENT_THEME, key == null ? "silver" : key).apply();
+    }
+
+    public static boolean isLiteMode(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_LITE_MODE, false);
+    }
+
+    public static void setLiteMode(Context ctx, boolean val) {
+        prefs(ctx).edit().putBoolean(KEY_LITE_MODE, val).apply();
+    }
+
+    public static void saveCachedChangelog(Context ctx, String tag, String body) {
+        prefs(ctx).edit()
+                .putString(KEY_CACHED_CHANGELOG_TAG, tag == null ? "" : tag)
+                .putString(KEY_CACHED_CHANGELOG_BODY, body == null ? "" : body)
+                .apply();
+    }
+
+    public static String getCachedChangelogTag(Context ctx) {
+        return prefs(ctx).getString(KEY_CACHED_CHANGELOG_TAG, "");
+    }
+
+    public static String getCachedChangelogBody(Context ctx) {
+        return prefs(ctx).getString(KEY_CACHED_CHANGELOG_BODY, "");
     }
 
     public static int getMp3Bitrate(Context ctx) {

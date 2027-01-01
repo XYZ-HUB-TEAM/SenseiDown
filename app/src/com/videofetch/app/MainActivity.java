@@ -51,6 +51,7 @@ import android.view.animation.PathInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -146,6 +147,9 @@ public class MainActivity extends Activity implements DownloadService.Listener {
     private View btnDismissClipboard;
     private TextView tvClipboardPreview;
     private String dismissedClipboardUrl = null;
+    private EmptyPulseView emptyPulseRing;
+    private View btnSavedLinks;
+    private TextView btnBookmarkLink;
     private View btnLibrarySelectToggle, bulkActionBar, btnBulkAll, btnBulkShare, btnBulkDelete, btnBulkDone;
     private TextView tvBulkCount;
     private boolean multiSelectMode = false;
@@ -263,9 +267,11 @@ public class MainActivity extends Activity implements DownloadService.Listener {
         super.onResume();
         boolean snowOn = AppSettings.isSnowEnabled(this);
         if (mainSnowBg != null) {
+            mainSnowBg.reloadPreferences();
             mainSnowBg.setVisibility(snowOn ? View.VISIBLE : View.GONE);
             mainSnowBg.setRunning(snowOn);
         }
+        applyAccentTheme();
         startHeaderLogoAnim();
         boolean returningVault = PrivateVaultActivity.consumeReturningFlag();
         if (returningVault && vaultPortalOverlay != null && vaultDoorLeft != null && vaultDoorRight != null) {
@@ -444,9 +450,11 @@ public class MainActivity extends Activity implements DownloadService.Listener {
         splashSnowBg = findViewById(R.id.splashSnowBg);
         boolean snowOn = AppSettings.isSnowEnabled(this);
         if (mainSnowBg != null) {
+            mainSnowBg.reloadPreferences();
             mainSnowBg.setVisibility(snowOn ? View.VISIBLE : View.GONE);
             mainSnowBg.setRunning(snowOn);
         }
+        applyAccentTheme();
         if (splashSnowBg != null) {
             splashSnowBg.setSplashMode(true);
             splashSnowBg.setVisibility(snowOn ? View.VISIBLE : View.GONE);
@@ -471,6 +479,9 @@ public class MainActivity extends Activity implements DownloadService.Listener {
         clipboardBanner = findViewById(R.id.clipboardBanner);
         btnDismissClipboard = findViewById(R.id.btnDismissClipboard);
         tvClipboardPreview = findViewById(R.id.tvClipboardPreview);
+        emptyPulseRing = findViewById(R.id.emptyPulseRing);
+        btnSavedLinks = findViewById(R.id.btnSavedLinks);
+        btnBookmarkLink = findViewById(R.id.btnBookmarkLink);
         btnLibrarySelectToggle = findViewById(R.id.btnLibrarySelectToggle);
         bulkActionBar = findViewById(R.id.bulkActionBar);
         tvBulkCount = findViewById(R.id.tvBulkCount);
@@ -692,7 +703,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
         bar.start();
 
         // Minimal status captions across the 5-second pure-cinema splash
-        splashFooter.setText("INITIALIZING · v10.2");
+        splashFooter.setText("INITIALIZING · v10.3");
         scheduleSplashStep(1400, () -> setSplashCaption("TURBO DOWNLOADER"));
         scheduleSplashStep(2850, () -> setSplashCaption("VIDEO STUDIO"));
         scheduleSplashStep(4150, () -> setSplashCaption("READY"));
@@ -920,7 +931,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
                     if (quantDp != lastBlurQuant[0]) {
                         lastBlurQuant[0] = quantDp;
                         float br = quantDp * d;
-                        mainShell.setRenderEffect(br > 0.5f
+                        mainShell.setRenderEffect((br > 0.5f && !AppSettings.isLiteMode(MainActivity.this))
                                 ? RenderEffect.createBlurEffect(br, br, Shader.TileMode.CLAMP)
                                 : null);
                     }
@@ -1039,7 +1050,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
             mainShell.setScaleX(0.84f);
             mainShell.setScaleY(0.84f);
             mainShell.setAlpha(0f);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !AppSettings.isLiteMode(this)) {
                 mainShell.setRenderEffect(RenderEffect.createBlurEffect(10f * d, 10f * d, Shader.TileMode.CLAMP));
             }
         }
@@ -1575,6 +1586,15 @@ public class MainActivity extends Activity implements DownloadService.Listener {
                 if (multiSelectMode) exitMultiSelect();
                 else enterMultiSelect(null);
             });
+        }
+        if (btnSavedLinks != null) {
+            btnSavedLinks.setOnClickListener(v -> {
+                UiFeedback.tap(v);
+                showSavedLinksDialog();
+            });
+        }
+        if (btnBookmarkLink != null) {
+            btnBookmarkLink.setOnClickListener(v -> toggleBookmarkCurrentUrl());
         }
         if (btnBulkDone != null) btnBulkDone.setOnClickListener(v -> exitMultiSelect());
         if (btnBulkAll != null) btnBulkAll.setOnClickListener(v -> toggleSelectAllVisible());
@@ -2123,6 +2143,7 @@ public class MainActivity extends Activity implements DownloadService.Listener {
                     String currentVer = AppUpdater.getCurrentVersion(getApplicationContext());
                     AppUpdater.ReleaseInfo info = AppUpdater.fetchLatestRelease(getApplicationContext());
                     AppSettings.markUpdateChecked(getApplicationContext());
+                    AppSettings.saveCachedChangelog(getApplicationContext(), info.tagName, info.body);
                     if (!AppUpdater.isNewerVersion(info.tagName, currentVer)) return;
                     showAppUpdateAfterSplash(info, currentVer, 0);
                 } catch (Throwable ignored) {
@@ -2676,19 +2697,243 @@ public class MainActivity extends Activity implements DownloadService.Listener {
                 return true;
             });
 
-            if (animateRows && i < 6) {
-                row.setAlpha(0f);
-                row.setTranslationY(22f);
-                row.animate()
-                        .alpha(1f)
-                        .translationY(0f)
-                        .setStartDelay(i * 42L)
-                        .setDuration(280)
-                        .setInterpolator(new DecelerateInterpolator(2.2f))
-                        .start();
-            }
+            downloadsContainer.addView(wrapLibrarySwipeCard(row, item, animateRows && i < 6, i));
+        }
+    }
 
-            downloadsContainer.addView(row);
+    private View wrapLibrarySwipeCard(View row, DownloadItem item, boolean animateIn, int idx) {
+        SwipeCardHost host = new SwipeCardHost(this, row, item);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.bottomMargin = dp(12);
+        host.setLayoutParams(hlp);
+        if (animateIn) {
+            host.setAlpha(0f);
+            host.setTranslationY(22f);
+            host.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setStartDelay(idx * 42L)
+                    .setDuration(280)
+                    .setInterpolator(new DecelerateInterpolator(2.2f))
+                    .start();
+        }
+        return host;
+    }
+
+    private void handleSwipeRightAction(DownloadItem item) {
+        if (item == null) return;
+        if (item.isImage) {
+            Intent ed = new Intent(this, ImageEditorActivity.class);
+            ed.putExtra(ImageEditorActivity.EXTRA_URI, item.contentUri);
+            ed.putExtra(ImageEditorActivity.EXTRA_TITLE, item.title);
+            ed.putExtra(ImageEditorActivity.EXTRA_LOCAL_PATH, item.localPath);
+            openImageEditorModal(ed);
+        } else if (item.isAudio) {
+            shareItem(item);
+        } else {
+            Intent ed = new Intent(this, VideoEditorActivity.class);
+            ed.putExtra(VideoEditorActivity.EXTRA_URI, item.contentUri);
+            ed.putExtra(VideoEditorActivity.EXTRA_TITLE, item.title);
+            ed.putExtra(VideoEditorActivity.EXTRA_LOCAL_PATH, item.localPath);
+            ed.putExtra(VideoEditorActivity.EXTRA_THUMB_PATH, item.thumbPath);
+            ed.putExtra(VideoEditorActivity.EXTRA_ITEM_ID, item.id);
+            openVideoEditorModal(ed);
+        }
+    }
+
+    /**
+     * Smooth horizontal swipe container for Library cards (#62).
+     * Swipe RIGHT -> Edit in Studio (Share for Audio).
+     * Swipe LEFT  -> Confirm Delete.
+     */
+    private final class SwipeCardHost extends FrameLayout {
+        private final View card;
+        private final DownloadItem item;
+        private final View leftReveal;
+        private final View rightReveal;
+        private final int touchSlop;
+        private final float thresholdPx;
+        private final float maxDragPx;
+        private float downX;
+        private float downY;
+        private boolean dragging;
+        private boolean crossed;
+
+        SwipeCardHost(MainActivity ctx, View cardView, DownloadItem item) {
+            super(ctx);
+            this.card = cardView;
+            this.item = item;
+            this.touchSlop = android.view.ViewConfiguration.get(ctx).getScaledTouchSlop();
+            this.thresholdPx = ctx.dp(88);
+            this.maxDragPx = ctx.dp(132);
+
+            float radius = ctx.dp(16);
+            int accent = AccentTheme.getAccent(ctx);
+            int accentBg = (0x26 << 24) | (accent & 0x00FFFFFF);
+            int accentStroke = (0x66 << 24) | (accent & 0x00FFFFFF);
+
+            leftReveal = buildSwipeBadge(
+                    ctx,
+                    item.isAudio ? R.drawable.ic_share : (item.isImage ? R.drawable.ic_image : R.drawable.ic_video),
+                    item.isAudio ? "Share" : "Studio",
+                    accent,
+                    accentBg,
+                    accentStroke,
+                    radius,
+                    Gravity.START | Gravity.CENTER_VERTICAL
+            );
+            leftReveal.setAlpha(0f);
+            addView(leftReveal, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+            rightReveal = buildSwipeBadge(
+                    ctx,
+                    R.drawable.ic_trash,
+                    "Delete",
+                    0xFFFB7185,
+                    0x2A7F1D1D,
+                    0x66F87171,
+                    radius,
+                    Gravity.END | Gravity.CENTER_VERTICAL
+            );
+            rightReveal.setAlpha(0f);
+            addView(rightReveal, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+            FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            addView(card, clp);
+        }
+
+        private View buildSwipeBadge(MainActivity ctx, int iconRes, String label, int tint,
+                                     int bgColor, int strokeColor, float radius, int grav) {
+            LinearLayout box = new LinearLayout(ctx);
+            box.setOrientation(LinearLayout.HORIZONTAL);
+            box.setGravity(grav);
+            box.setPadding(ctx.dp(20), 0, ctx.dp(20), 0);
+            android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+            gd.setCornerRadius(radius);
+            gd.setColor(bgColor);
+            gd.setStroke(Math.max(1, ctx.dp(1)), strokeColor);
+            box.setBackground(gd);
+
+            ImageView iv = new ImageView(ctx);
+            iv.setImageResource(iconRes);
+            iv.setColorFilter(tint);
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(ctx.dp(18), ctx.dp(18));
+
+            TextView tv = new TextView(ctx);
+            tv.setText(label);
+            tv.setTextColor(tint);
+            tv.setTextSize(12.5f);
+            tv.setTypeface(null, android.graphics.Typeface.BOLD);
+
+            if ((grav & Gravity.END) == Gravity.END) {
+                LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                tlp.setMarginEnd(ctx.dp(8));
+                box.addView(tv, tlp);
+                box.addView(iv, ilp);
+            } else {
+                ilp.setMarginEnd(ctx.dp(8));
+                box.addView(iv, ilp);
+                box.addView(tv);
+            }
+            return box;
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(android.view.MotionEvent ev) {
+            if (multiSelectMode) return false;
+            switch (ev.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    downX = ev.getRawX();
+                    downY = ev.getRawY();
+                    dragging = false;
+                    crossed = false;
+                    card.animate().cancel();
+                    break;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    float dx = ev.getRawX() - downX;
+                    float dy = ev.getRawY() - downY;
+                    if (Math.abs(dx) > touchSlop && Math.abs(dx) > Math.abs(dy) * 1.45f) {
+                        dragging = true;
+                        android.view.ViewParent p = getParent();
+                        if (p != null) p.requestDisallowInterceptTouchEvent(true);
+                        return true;
+                    }
+                    break;
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    dragging = false;
+                    break;
+            }
+            return false;
+        }
+
+        @Override
+        public boolean onTouchEvent(android.view.MotionEvent ev) {
+            if (multiSelectMode) return false;
+            switch (ev.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_MOVE: {
+                    float rawDx = ev.getRawX() - downX;
+                    if (!dragging) {
+                        float dy = ev.getRawY() - downY;
+                        if (Math.abs(rawDx) > touchSlop && Math.abs(rawDx) > Math.abs(dy) * 1.45f) {
+                            dragging = true;
+                            android.view.ViewParent p = getParent();
+                            if (p != null) p.requestDisallowInterceptTouchEvent(true);
+                        } else {
+                            return true;
+                        }
+                    }
+                    float damped = Math.max(-maxDragPx, Math.min(maxDragPx, rawDx * 0.80f));
+                    card.setTranslationX(damped);
+                    float prog = Math.min(1f, Math.abs(damped) / thresholdPx);
+                    if (damped > 0f) {
+                        leftReveal.setAlpha(0.25f + 0.75f * prog);
+                        rightReveal.setAlpha(0f);
+                    } else if (damped < 0f) {
+                        rightReveal.setAlpha(0.25f + 0.75f * prog);
+                        leftReveal.setAlpha(0f);
+                    } else {
+                        leftReveal.setAlpha(0f);
+                        rightReveal.setAlpha(0f);
+                    }
+                    boolean nowCrossed = Math.abs(damped) >= thresholdPx;
+                    if (nowCrossed && !crossed) {
+                        UiFeedback.snap(card);
+                    }
+                    crossed = nowCrossed;
+                    return true;
+                }
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL: {
+                    float finalDx = card.getTranslationX();
+                    boolean trigger = dragging && ev.getActionMasked() == android.view.MotionEvent.ACTION_UP
+                            && Math.abs(finalDx) >= thresholdPx;
+                    dragging = false;
+                    crossed = false;
+                    long dur = AppSettings.isLiteMode(getContext()) ? 85L : 220L;
+                    card.animate()
+                            .translationX(0f)
+                            .setDuration(dur)
+                            .setInterpolator(new DecelerateInterpolator(2.2f))
+                            .start();
+                    leftReveal.animate().alpha(0f).setDuration(dur).start();
+                    rightReveal.animate().alpha(0f).setDuration(dur).start();
+                    if (trigger) {
+                        if (finalDx > 0f) {
+                            handleSwipeRightAction(item);
+                        } else {
+                            confirmDelete(item, card);
+                        }
+                    }
+                    return true;
+                }
+            }
+            return super.onTouchEvent(ev);
         }
     }
 
@@ -2743,7 +2988,10 @@ public class MainActivity extends Activity implements DownloadService.Listener {
             opts.add("Open with another app");
         }
         opts.add("Share");
-        if (hasUrl) opts.add("Copy original link");
+        if (hasUrl) {
+            opts.add("Re-grab (Pick Quality)");
+            opts.add("Copy original link");
+        }
         opts.add("Details");
         opts.add("Delete");
         String[] options = opts.toArray(new String[0]);
@@ -2772,6 +3020,8 @@ public class MainActivity extends Activity implements DownloadService.Listener {
                         openExternally(item);
                     } else if ("Share".equals(chosen)) {
                         shareItem(item);
+                    } else if ("Re-grab (Pick Quality)".equals(chosen)) {
+                        regrabUrl(item.sourceUrl);
                     } else if ("Copy original link".equals(chosen)) {
                         copyTextToClipboard("Video link", item.sourceUrl);
                         toast("Link copied");
@@ -3003,8 +3253,12 @@ public class MainActivity extends Activity implements DownloadService.Listener {
                 .setTitle("Delete file?")
                 .setMessage("Remove \"" + item.title + "\" from your phone?")
                 .setPositiveButton("Delete", (d, w) -> {
-                    if (row != null && row.getParent() == downloadsContainer && row.getHeight() > 0) {
-                        animateDeleteRow(item, row);
+                    View target = (row != null && row.getParent() != downloadsContainer
+                            && row.getParent() instanceof View
+                            && ((View) row.getParent()).getParent() == downloadsContainer)
+                            ? (View) row.getParent() : row;
+                    if (target != null && target.getParent() == downloadsContainer && target.getHeight() > 0) {
+                        animateDeleteRow(item, target);
                     } else {
                         finishDeleteItem(item);
                     }
@@ -3066,6 +3320,216 @@ public class MainActivity extends Activity implements DownloadService.Listener {
         animateLayoutChange();
         refreshDownloadsList(false);
         toast("Deleted");
+    }
+
+    private void applyAccentTheme() {
+        boolean isDef = AccentTheme.isDefault(this);
+        android.content.res.ColorStateList csl = isDef ? null : android.content.res.ColorStateList.valueOf(AccentTheme.getAccent(this));
+        int ink = AccentTheme.getInk(this);
+        if (modeActivePill != null) modeActivePill.setBackgroundTintList(csl);
+        if (studioSubActivePill != null) studioSubActivePill.setBackgroundTintList(csl);
+        if (btnDownload != null) btnDownload.setBackgroundTintList(csl);
+        if (tvDownloadBtn != null) tvDownloadBtn.setTextColor(ink);
+        if (emptyPulseRing != null) emptyPulseRing.refreshTheme();
+        refreshBookmarkPillUi();
+    }
+
+    private void refreshBookmarkPillUi() {
+        if (btnBookmarkLink == null) return;
+        String url = cleanInputUrl();
+        boolean saved = url != null && LinkVaultStore.isBookmarked(this, url);
+        btnBookmarkLink.setText(saved ? "Saved ✓" : "Save Later");
+        AccentTheme.styleChip(btnBookmarkLink, saved, this);
+    }
+
+    private void toggleBookmarkCurrentUrl() {
+        String url = cleanInputUrl();
+        if (url == null) {
+            toast("Paste a link first");
+            return;
+        }
+        if (LinkVaultStore.isBookmarked(this, url)) {
+            LinkVaultStore.removeBookmark(this, url);
+            UiFeedback.tap(btnBookmarkLink);
+            toast("Removed from Watch Later");
+        } else {
+            String title = resolvedPreviewTitle != null && !resolvedPreviewTitle.trim().isEmpty()
+                    ? resolvedPreviewTitle : url;
+            LinkVaultStore.addBookmark(this, url, title, UrlUtils.detectPlatform(url));
+            UiFeedback.snap(btnBookmarkLink);
+            toast("Saved to Watch Later");
+        }
+        refreshBookmarkPillUi();
+    }
+
+    private void regrabUrl(String url) {
+        if (url == null || url.trim().isEmpty()) return;
+        String clean = url.trim();
+        switchMainTab(0, true);
+        if (etUrl != null) {
+            etUrl.setText(clean);
+            etUrl.setSelection(clean.length());
+        }
+        LinkVaultStore.recordHistory(this, clean, "", UrlUtils.detectPlatform(clean));
+        updatePlaylistBanner(clean);
+        refreshBookmarkPillUi();
+        if (UrlUtils.isPurePlaylistUrl(clean)) {
+            Intent pl = new Intent(this, PlaylistActivity.class);
+            pl.putExtra(PlaylistActivity.EXTRA_URL, clean);
+            startActivity(pl);
+        } else {
+            fetchPreviewForUrl(clean);
+        }
+    }
+
+    private void showSavedLinksDialog() {
+        final int[] tab = new int[]{0}; // 0 = Watch Later, 1 = Link History
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundResource(R.drawable.bg_update_dialog);
+        root.setPadding(dp(16), dp(16), dp(16), dp(14));
+
+        LinearLayout hdr = new LinearLayout(this);
+        hdr.setOrientation(LinearLayout.HORIZONTAL);
+        hdr.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = new TextView(this);
+        title.setText("Later & Link History");
+        title.setTextColor(getColor(R.color.text_primary));
+        title.setTextSize(16f);
+        title.setTypeface(null, Typeface.BOLD);
+        hdr.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView btnClear = new TextView(this);
+        btnClear.setText("Clear");
+        btnClear.setTextColor(getColor(R.color.status_danger));
+        btnClear.setTextSize(12f);
+        btnClear.setTypeface(null, Typeface.BOLD);
+        btnClear.setPadding(dp(10), dp(4), dp(4), dp(4));
+        hdr.addView(btnClear);
+        root.addView(hdr);
+
+        LinearLayout tabs = new LinearLayout(this);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams tabLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(36));
+        tabLp.topMargin = dp(12);
+        tabLp.bottomMargin = dp(10);
+        tabs.setLayoutParams(tabLp);
+        TextView tLater = new TextView(this);
+        tLater.setText("Watch Later");
+        tLater.setGravity(Gravity.CENTER);
+        tLater.setTextSize(12f);
+        tLater.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams tlLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+        tlLp.setMarginEnd(dp(6));
+        tabs.addView(tLater, tlLp);
+        TextView tHist = new TextView(this);
+        tHist.setText("Past Links");
+        tHist.setGravity(Gravity.CENTER);
+        tHist.setTextSize(12f);
+        tHist.setTypeface(null, Typeface.BOLD);
+        tabs.addView(tHist, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        root.addView(tabs);
+
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        int maxH = Math.min(dp(340), Math.round(getResources().getDisplayMetrics().heightPixels * 0.45f));
+        LinearLayout listBox = new LinearLayout(this);
+        listBox.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(listBox);
+        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxH));
+
+        AlertDialog dlg = new AlertDialog.Builder(this, R.style.ObsidianDialog)
+                .setView(root)
+                .setNegativeButton("Close", null)
+                .create();
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
+
+        final Runnable[] renderRef = new Runnable[1];
+        renderRef[0] = () -> {
+            AccentTheme.styleChip(tLater, tab[0] == 0, this);
+            AccentTheme.styleChip(tHist, tab[0] == 1, this);
+            listBox.removeAllViews();
+            List<LinkVaultStore.Entry> entries = tab[0] == 0
+                    ? LinkVaultStore.loadBookmarks(this)
+                    : LinkVaultStore.loadHistory(this);
+            btnClear.setVisibility(entries.isEmpty() ? View.GONE : View.VISIBLE);
+            if (entries.isEmpty()) {
+                TextView empty = new TextView(this);
+                empty.setText(tab[0] == 0
+                        ? "No Watch-Later links saved yet.\nTap \"Save Later\" after scanning any link."
+                        : "Downloaded links appear here so you can re-grab them anytime.");
+                empty.setTextColor(getColor(R.color.text_muted));
+                empty.setTextSize(12f);
+                empty.setGravity(Gravity.CENTER);
+                empty.setPadding(dp(16), dp(36), dp(16), dp(36));
+                listBox.addView(empty);
+                return;
+            }
+            for (LinkVaultStore.Entry e : entries) {
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setBackgroundResource(R.drawable.bg_changelog_row);
+                row.setPadding(dp(12), dp(9), dp(8), dp(9));
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rlp.bottomMargin = dp(6);
+                row.setLayoutParams(rlp);
+
+                LinearLayout info = new LinearLayout(this);
+                info.setOrientation(LinearLayout.VERTICAL);
+                TextView tvT = new TextView(this);
+                tvT.setText(e.title);
+                tvT.setTextColor(getColor(R.color.text_primary));
+                tvT.setTextSize(12.5f);
+                tvT.setTypeface(null, Typeface.BOLD);
+                tvT.setMaxLines(1);
+                tvT.setEllipsize(TextUtils.TruncateAt.END);
+                info.addView(tvT);
+
+                TextView tvM = new TextView(this);
+                String rel = e.timestamp > 0 ? (" · " + DateUtils.getRelativeTimeSpanString(e.timestamp)) : "";
+                tvM.setText(e.platform + rel);
+                tvM.setTextColor(getColor(R.color.text_muted));
+                tvM.setTextSize(10.5f);
+                info.addView(tvM);
+                row.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                ImageView rm = new ImageView(this);
+                rm.setImageResource(R.drawable.ic_close);
+                rm.setColorFilter(getColor(R.color.accent_steel));
+                rm.setPadding(dp(7), dp(7), dp(7), dp(7));
+                rm.setLayoutParams(new LinearLayout.LayoutParams(dp(28), dp(28)));
+                rm.setOnClickListener(v -> {
+                    if (tab[0] == 0) LinkVaultStore.removeBookmark(this, e.url);
+                    else LinkVaultStore.removeHistory(this, e.url);
+                    UiFeedback.tap(v);
+                    renderRef[0].run();
+                    refreshBookmarkPillUi();
+                });
+                row.addView(rm);
+
+                row.setOnClickListener(v -> {
+                    UiFeedback.snap(v);
+                    dlg.dismiss();
+                    regrabUrl(e.url);
+                });
+                listBox.addView(row);
+            }
+        };
+
+        tLater.setOnClickListener(v -> { tab[0] = 0; UiFeedback.tap(v); renderRef[0].run(); });
+        tHist.setOnClickListener(v -> { tab[0] = 1; UiFeedback.tap(v); renderRef[0].run(); });
+        btnClear.setOnClickListener(v -> {
+            if (tab[0] == 0) LinkVaultStore.clearBookmarks(this);
+            else LinkVaultStore.clearHistory(this);
+            renderRef[0].run();
+            refreshBookmarkPillUi();
+        });
+
+        renderRef[0].run();
+        dlg.show();
     }
 
     private void enterMultiSelect(DownloadItem firstItem) {
@@ -3449,6 +3913,9 @@ public class MainActivity extends Activity implements DownloadService.Listener {
     @Override
     public void onDownloadComplete(DownloadItem item) {
         UiFeedback.success(this);
+        if (item != null && item.sourceUrl != null && !item.sourceUrl.trim().isEmpty()) {
+            LinkVaultStore.recordHistory(this, item.sourceUrl, item.title, item.platform);
+        }
         refreshDownloadsList(true);
         if (mainSnowBg != null && AppSettings.isSnowEnabled(this)) {
             mainSnowBg.triggerDownloadCompleteGlow();
