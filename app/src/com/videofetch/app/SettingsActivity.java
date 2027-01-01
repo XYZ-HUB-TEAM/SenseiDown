@@ -43,7 +43,8 @@ public class SettingsActivity extends Activity {
     private TextView tvLibraryStorage, tvCacheStorage;
     private View iconSlotDefault, iconSlotSilver, iconSlotCrimson, iconSlotCyan;
     private TextView tvIconDefault, tvIconSilver, tvIconCrimson, tvIconCyan;
-    private View updateCardFrame, updateScanBeam, updateStatusDot, updateIconGlow;
+    private View updateCardFrame, updateScanBeam, updateStatusDot, updateIconGlow, rowCheckAppUpdate;
+    private UpdatePulseRingView updateCardPulseRing;
     private ImageView ivAppUpdateIcon;
     private TextView tvAboutVersion, tvAppUpdateSub, tvAppUpdateBadge, tvAppUpdateMeta, btnCheckUpdatePill;
     private ObjectAnimator updateSpinAnim, updateBeamAnim, updatePulseAnim;
@@ -190,6 +191,8 @@ public class SettingsActivity extends Activity {
         tvIconCyan = findViewById(R.id.tvIconCyan);
         tvAboutVersion = findViewById(R.id.tvAboutVersion);
         updateCardFrame = findViewById(R.id.updateCardFrame);
+        rowCheckAppUpdate = findViewById(R.id.rowCheckAppUpdate);
+        updateCardPulseRing = findViewById(R.id.updateCardPulseRing);
         updateScanBeam = findViewById(R.id.updateScanBeam);
         updateStatusDot = findViewById(R.id.updateStatusDot);
         updateIconGlow = findViewById(R.id.updateIconGlow);
@@ -390,6 +393,8 @@ public class SettingsActivity extends Activity {
 
     private void startUpdateCardAnimations() {
         stopUpdateCardAnimations();
+        if (updateCardPulseRing != null) updateCardPulseRing.setMode(UpdatePulseRingView.MODE_SCANNING);
+        if (rowCheckAppUpdate != null) rowCheckAppUpdate.setBackgroundResource(R.drawable.bg_update_card_glow);
         if (ivAppUpdateIcon != null) {
             ivAppUpdateIcon.setImageResource(R.drawable.ic_refresh);
             ivAppUpdateIcon.setColorFilter(0xFFFFFFFF);
@@ -463,6 +468,7 @@ public class SettingsActivity extends Activity {
 
     private void checkForAppUpdate() {
         if (checkingUpdate) return;
+        UiFeedback.snap(updateCardFrame);
         checkingUpdate = true;
         cachedAvailableRelease = null;
         if (tvAppUpdateSub != null) tvAppUpdateSub.setText("Checking GitHub Releases…");
@@ -491,6 +497,9 @@ public class SettingsActivity extends Activity {
                     if (isFinishing() || isDestroyed()) return;
                     if (newer) {
                         cachedAvailableRelease = info;
+                        UiFeedback.success(this);
+                        if (updateCardPulseRing != null) updateCardPulseRing.setMode(UpdatePulseRingView.MODE_AVAILABLE);
+                        if (rowCheckAppUpdate != null) rowCheckAppUpdate.setBackgroundResource(R.drawable.bg_update_card_glow);
                         if (ivAppUpdateIcon != null) {
                             ivAppUpdateIcon.setImageResource(R.drawable.ic_download);
                             ivAppUpdateIcon.setColorFilter(0xFFFFFFFF);
@@ -514,6 +523,9 @@ public class SettingsActivity extends Activity {
                         pulseReadyHalo();
                         openUpdateDialog(info, currentVer);
                     } else {
+                        UiFeedback.success(this);
+                        if (updateCardPulseRing != null) updateCardPulseRing.setMode(UpdatePulseRingView.MODE_LATEST);
+                        if (rowCheckAppUpdate != null) rowCheckAppUpdate.setBackgroundResource(R.drawable.bg_update_card);
                         if (ivAppUpdateIcon != null) {
                             ivAppUpdateIcon.setImageResource(R.drawable.ic_check);
                             ivAppUpdateIcon.setColorFilter(getColor(R.color.status_ok));
@@ -546,6 +558,8 @@ public class SettingsActivity extends Activity {
                     checkingUpdate = false;
                     stopUpdateCardAnimations();
                     if (isFinishing() || isDestroyed()) return;
+                    if (updateCardPulseRing != null) updateCardPulseRing.setMode(UpdatePulseRingView.MODE_ERROR);
+                    if (rowCheckAppUpdate != null) rowCheckAppUpdate.setBackgroundResource(R.drawable.bg_update_card);
                     if (ivAppUpdateIcon != null) {
                         ivAppUpdateIcon.setImageResource(R.drawable.ic_refresh);
                         ivAppUpdateIcon.setColorFilter(getColor(R.color.accent_silver));

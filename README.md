@@ -6,14 +6,14 @@
 
 **Offline-first, pure-OLED Android (`ARM64`) media downloader, Video Studio, Image Studio with Vulkan GPU AI Upscaling, Interactive 3D Tour, and smart media library — built natively on Android with zero Gradle.**
 
-[![Latest Release](https://img.shields.io/badge/release-v10.2.0-FFFFFF?style=for-the-badge&logo=github&logoColor=000000&labelColor=111114)](https://github.com/XYZ-HUB-TEAM/SenseiDown/releases/tag/v10.2.0)
+[![Latest Release](https://img.shields.io/badge/release-v10.2.1-FFFFFF?style=for-the-badge&logo=github&logoColor=000000&labelColor=111114)](https://github.com/XYZ-HUB-TEAM/SenseiDown/releases/tag/v10.2.1)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024--34)-E4E4E7?style=for-the-badge&logo=android&logoColor=FFFFFF&labelColor=111114)](#download)
 [![ABI](https://img.shields.io/badge/ABI-arm64--v8a%20·%2016KB-A1A1AA?style=for-the-badge&labelColor=111114)](#download)
 [![Engine](https://img.shields.io/badge/Vulkan%20NCNN-FFmpeg%207.1.1-71717A?style=for-the-badge&labelColor=111114)](#image-studio--vulkan-ai-upscaler)
 
 <br />
 
-**[Download v10.2.0](https://github.com/XYZ-HUB-TEAM/SenseiDown/releases/download/v10.2.0/SenseiDown.apk)** ·
+**[Download v10.2.1](https://github.com/XYZ-HUB-TEAM/SenseiDown/releases/download/v10.2.1/SenseiDown.apk)** ·
 **[Screenshots](#screenshots)** ·
 **[Features](#features)** ·
 **[AI Upscaler Gallery](#ai-upscaler--before--after)** ·
@@ -127,14 +127,14 @@ Switch between **4 bespoke launcher icon editions** directly inside **Settings �
 
 ## Download
 
-Get the signed ARM64 APK from the **[Latest Release (v10.2.0)](https://github.com/XYZ-HUB-TEAM/SenseiDown/releases/tag/v10.2.0)** page:
+Get the signed ARM64 APK from the **[Latest Release (v10.2.1)](https://github.com/XYZ-HUB-TEAM/SenseiDown/releases/tag/v10.2.1)** page:
 
 | Field | Value |
 | :--- | :--- |
-| **Version** | `v10.2.0` (`versionCode 58`) |
+| **Version** | `v10.2.1` (`versionCode 59`) |
 | **Package** | `com.videofetch.app` |
-| **Size** | `96,306,288` bytes (~91.8 MB) |
-| **SHA-256** | `e9f32de4e47ac7b4afb14028588aad7e3aa06927cf5afdb779606e522f1d0f4f` |
+| **Size** | `96,322,998` bytes (~91.9 MB) |
+| **SHA-256** | `9d146bd4908844003a8cdfa018cad82830f9c331338b6b119ee3820ca1882487` |
 | **Requirements** | Android `7.0+` (API 24) · Target API `34` · `arm64-v8a` (16 KB page-aligned) |
 | **Signing** | APK Signature Scheme v2 + v3 (consistent cert for safe in-place updates) |
 

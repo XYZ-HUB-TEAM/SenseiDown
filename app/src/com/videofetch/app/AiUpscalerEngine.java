@@ -34,13 +34,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class AiUpscalerEngine {
     private static final int SISR_MAGIC = 0x52534953; // "SISR"
-    // Benchmark-tuned for Mali/Adreno Vulkan GPUs (fewer dispatches & minimal overlap waste)
-    private static final int FAST_TILE = 320;
-    private static final int FAST_PAD = 6;
-    private static final int PRO_6B_TILE = 256;
-    private static final int PRO_6B_PAD = 8;
-    private static final int ULTRASHARP_TILE = 192;
-    private static final int ULTRASHARP_PAD = 8;
+    // Stability-tuned power-of-2 / 64-aligned padded tiles (tile + 2*pad = 256 or 192)
+    // with generous receptive-field padding to eliminate Vulkan banding & tile seams.
+    private static final int FAST_TILE = 236;       // + 2*10 = 256
+    private static final int FAST_PAD = 10;
+    private static final int PRO_6B_TILE = 232;     // + 2*12 = 256
+    private static final int PRO_6B_PAD = 12;
+    private static final int ULTRASHARP_TILE = 168; // + 2*12 = 192
+    private static final int ULTRASHARP_PAD = 12;
 
     private static final String US_BASE = "https://huggingface.co/tumuyan2/realsr-models/resolve/main/models-ESRGAN-UltraSharp-fp16";
     private static final String US_PARAM_SHA256 = "0332002123306541c803cd675280eee7f9cdd96f0804a47129f86ebbf9ed4174";
