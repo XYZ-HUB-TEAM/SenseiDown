@@ -14,6 +14,7 @@
 <br />
 
 **[Download v10.2.0](https://github.com/XYZ-HUB-TEAM/SenseiDown/releases/download/v10.2.0/SenseiDown.apk)** ·
+**[Screenshots](#screenshots)** ·
 **[Features](#features)** ·
 **[AI Upscaler Gallery](#ai-upscaler--before--after)** ·
 **[App Icons](#alternate-app-icons)** ·
@@ -32,6 +33,18 @@
 | **Video Studio** | Offline **FFmpeg 7.1.1** Motion Blur (`Gaussian`, `RSMB Tail`, `Echo Streak`), real **30–120 FPS Boost**, optical `AMD CAS` Crisp, and **Frame-by-Frame lossless PNG Extractor** |
 | **Image Studio** | Adjustments, 7 live filter presets, Manga/Halftone engine, StackBlur/Portrait bokeh, Crop/Transform, **Vulkan GPU AI Upscaler** (`Normal` / `Anime` / `4x-UltraSharp`), and **Live `⇄ Wipe` Before/After Slider** |
 | **UI & Polish** | Pure `#000000` OLED aesthetic, GPU motion-blur tab transitions, snow background, **4 selectable App Icons**, **Custom Haptics & Subtle UI Clicks**, **8-chapter 3D Features Tour**, and **GitHub Auto-Updater** |
+
+---
+
+## Screenshots
+
+| Downloader & Library | Studio · Video | Studio · Image |
+| :---: | :---: | :---: |
+| <img src="docs/preview-downloader.jpg" alt="Sensei Down Downloader & Library" width="230" /> | <img src="docs/preview-studio-video.jpg" alt="Sensei Down Studio Video Picker" width="230" /> | <img src="docs/preview-studio-image.jpg" alt="Sensei Down Studio Image Picker" width="230" /> |
+
+| Video Studio · FPS Boost & Frame PNG | Image Studio · Wipe & AI Anime 4× | Settings & Preferences |
+| :---: | :---: | :---: |
+| <img src="docs/preview-video-editor.jpg" alt="Sensei Down Video Studio Editor" width="230" /> | <img src="docs/preview-image-editor.jpg" alt="Sensei Down Image Studio AI Upscaler" width="230" /> | <img src="docs/preview-settings.jpg" alt="Sensei Down Settings" width="230" /> |
 
 ---
 
